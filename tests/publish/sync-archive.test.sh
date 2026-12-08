@@ -72,7 +72,7 @@ sync() { # <previous dir> <now> [extra options]
 	bash "$SCRIPT" --tree "$T" --previous "$prev" --public-key "$WORK/key/pub.asc" --bucket glyndor-pacman --now "$at" "$@"
 }
 rc_of() { local rc=0; "$@" > "$WORK/last.out" 2>&1 || rc=$?; echo "$rc"; }
-cleanup() { bash "$SCRIPT" --cleanup --tree "$T" --bucket glyndor-pacman --now "$1"; }
+cleanup() { bash "$SCRIPT" --cleanup --tree "$T" --previous "${2:-$PREV}" --public-key "$WORK/key/pub.asc" --bucket glyndor-pacman --now "$1"; }
 restore() { bash "$SCRIPT" --restore --previous "$1" --tree "${2:-$T}" --public-key "$WORK/key/pub.asc" --bucket glyndor-pacman; }
 says() { grep -c -F -- "$1" "$WORK/last.out" || true; }
 puts() { grep -c '^put ' "$FAKE_LOG" || true; }
@@ -105,29 +105,123 @@ check "the new one is" "2" "$(grep -c 'acme-1.2.3-1-x86_64.pkg.tar.zst' "$FAKE_L
 check "the replaced package stays in the bucket while a signed database may still name it" "yes" "$([ -f "$FAKE_BUCKET/arch/x86_64/acme-1.2.2-1-x86_64.pkg.tar.zst" ] && echo yes || echo no)"
 check "and nothing is deleted" "0" "$(grep -c '^delete' "$FAKE_LOG" || true)"
 V2PREV="$PREV"
+cp -r "$FAKE_BUCKET" "$WORK/bucket-v2"
+# The tree's generated time decides retention, even when --now is much later.
+check "a retired package whose bound has not passed is kept" "0" "$(rc_of cleanup "$T2" "$V2PREV")"
+check "and says until when it may be named" "1" \
+	"$(says '::notice::retaining acme-1.2.2-1-x86_64.pkg.tar.zst: it may be named until 2026-12-09T06:00:00Z')"
+check "and nothing is deleted" "0" "$(grep -c '^delete' "$FAKE_LOG" || true)"
+kept_bytes=$(($(stat -c %s "$FAKE_BUCKET/arch/x86_64/acme-1.2.2-1-x86_64.pkg.tar.zst") + $(stat -c %s "$FAKE_BUCKET/arch/x86_64/acme-1.2.2-1-x86_64.pkg.tar.zst.sig")))
+check "and reports how many files are kept and how many bytes with their signatures" "1" \
+	"$(says "::notice::1 retired package file(s) are kept, $kept_bytes bytes with their signatures (0 object(s) whose size could not be read)")"
+cp "$FAKE_BUCKET/arch/x86_64/acme-1.2.2-1-x86_64.pkg.tar.zst.sig" "$WORK/retired.sig"
+rm "$FAKE_BUCKET/arch/x86_64/acme-1.2.2-1-x86_64.pkg.tar.zst.sig"
+check "a retired object whose size cannot be read is counted as such, and the cleanup still succeeds" "0 1" \
+	"$(rc_of cleanup "$T2" "$V2PREV") $(says '(1 object(s) whose size could not be read)')"
+cp "$WORK/retired.sig" "$FAKE_BUCKET/arch/x86_64/acme-1.2.2-1-x86_64.pkg.tar.zst.sig"
 signed "$WORK/pk2" "$V2PREV" "$T2"
 check "a later publication, past the retention of the replaced package" "0" "$(rc_of sync "$V2PREV" "$T2")"
 check "does not delete anything itself: the cleanup is a step of its own, after the read back" "0" "$(grep -c '^delete' "$FAKE_LOG" || true)"
-check "the cleanup, past the retention, deletes nothing: a signed database a client still holds may name the package" "0 0" \
-	"$(cleanup "$T2" > "$WORK/last.out" 2>&1; echo "$? $(grep -c '^delete' "$FAKE_LOG")")"
-check "the replaced package and its signature are still in the bucket" "yes" \
-	"$([ -f "$FAKE_BUCKET/arch/x86_64/acme-1.2.2-1-x86_64.pkg.tar.zst" ] && [ -f "$FAKE_BUCKET/arch/x86_64/acme-1.2.2-1-x86_64.pkg.tar.zst.sig" ] && echo yes || echo no)"
-check "and the cleanup says which file it keeps and why" "1" "$(says 'retaining acme-1.2.2-1-x86_64.pkg.tar.zst: clients do not enforce')"
-kept_bytes=$(($(stat -c %s "$FAKE_BUCKET/arch/x86_64/acme-1.2.2-1-x86_64.pkg.tar.zst") + $(stat -c %s "$FAKE_BUCKET/arch/x86_64/acme-1.2.2-1-x86_64.pkg.tar.zst.sig")))
-check "and warns in the run how many files are kept and how many bytes with their signatures" "1" \
-	"$(says "::warning::1 retired package file(s) are kept in the bucket, $kept_bytes bytes with their signatures (0 object(s) whose size could not be read)")"
-rm "$FAKE_BUCKET/arch/x86_64/acme-1.2.2-1-x86_64.pkg.tar.zst.sig"
-check "a retired object whose size cannot be read is counted as such, and the cleanup still succeeds" "0 1" \
-	"$(cleanup "$T2" > "$WORK/last.out" 2>&1; echo "$? $(says '(1 object(s) whose size could not be read)')")"
-printf x > "$FAKE_BUCKET/arch/x86_64/acme-1.2.2-1-x86_64.pkg.tar.zst.sig"
+
+# Fail closed on missing, unverifiable and signed but unparsable served states.
+cp "$D/glyndor.state" "$WORK/tree-state"
+printf 'tampered' >> "$D/glyndor.state"
+check "cleanup with an altered tree state fails" "1" "$(rc_of cleanup "$T2" "$V2PREV")"
+check "and says nothing is deleted" "1" "$(says 'nothing is deleted')"
+check "the altered tree state caused no deletion" "0" "$(grep -c '^delete' "$FAKE_LOG" || true)"
+cp "$WORK/tree-state" "$D/glyndor.state"
+cp "$D/glyndor.state.sig" "$WORK/tree-state.sig"
+printf 'tampered' >> "$D/glyndor.db.tar.zst"
+check "cleanup with an altered tree database fails" "1" "$(rc_of cleanup "$T2" "$V2PREV")"
+check "and says nothing is deleted" "1" "$(says 'nothing is deleted')"
+cp "$V1PREV/glyndor.db.tar.zst" "$V1PREV/glyndor.db.tar.zst.sig" "$D/"
+check "cleanup with a signed database the tree state does not name fails" "1" "$(rc_of cleanup "$T2" "$V2PREV")"
+check "and says the database is not the one its state names" "1" "$(says 'not the one its state names; nothing is deleted')"
+cp "$PREV/glyndor.db.tar.zst" "$PREV/glyndor.db.tar.zst.sig" "$D/"
+cp -r "$V2PREV" "$WORK/date-prev"
+sed -i 's/2026-12-09T/2026-12-10T/' "$WORK/date-prev/state"
+gpg --homedir "$WORK/key/home" --batch --yes --detach-sign --output "$WORK/date-prev/state.sig" "$WORK/date-prev/state"
+sed -i 's/^generated: .*/generated: 2026-12-9T06:00:00Z/' "$D/glyndor.state"
+gpg --homedir "$WORK/key/home" --batch --yes --detach-sign --output "$D/glyndor.state.sig" "$D/glyndor.state"
+check "cleanup compares a non-padded generated day as a time" "0" "$(rc_of cleanup "$T2" "$WORK/date-prev")"
+check "the package is kept until December 10" "1" "$(says 'it may be named until 2026-12-10T06:00:00Z')"
+check "the pending package remains in the bucket" "yes" \
+	"$([ -f "$FAKE_BUCKET/arch/x86_64/acme-1.2.2-1-x86_64.pkg.tar.zst" ] && echo yes || echo no)"
+check "the database and timestamp cases deleted nothing" "0" "$(grep -c '^delete' "$FAKE_LOG" || true)"
+cp "$WORK/tree-state" "$D/glyndor.state"
+cp "$WORK/tree-state.sig" "$D/glyndor.state.sig"
+cp -r "$V2PREV" "$WORK/bad-prev"
+rm "$WORK/bad-prev/state"
+check "cleanup with a missing served state fails" "1" "$(rc_of cleanup "$T2" "$WORK/bad-prev")"
+check "and says nothing is deleted" "1" "$(says 'nothing is deleted')"
+cp "$V2PREV/state" "$WORK/bad-prev/state"
+printf 'tampered' >> "$WORK/bad-prev/state"
+check "cleanup with an unverifiable served state fails" "1" "$(rc_of cleanup "$T2" "$WORK/bad-prev")"
+printf 'not a state\n' > "$WORK/bad-prev/state"
+gpg --homedir "$WORK/key/home" --batch --yes --detach-sign --output "$WORK/bad-prev/state.sig" "$WORK/bad-prev/state"
+check "cleanup with a signed but unparsable served state fails" "1" "$(rc_of cleanup "$T2" "$WORK/bad-prev")"
+check "and says it cannot read the retired packages" "1" "$(says 'cannot read the retired packages of the served state')"
+check "none of these failures deleted anything" "0" "$(grep -c '^delete' "$FAKE_LOG" || true)"
+check "a delete that fails is a failure of the run" "1" "$(FAKE_FAIL_KEY=acme-1.2.2 rc_of cleanup "$T2" "$V2PREV")"
+check "and says it cannot delete both objects" "2" "$(says '::error::cannot delete')"
+check "and reports that some retired files could not be deleted" "1" "$(says '::error::some retired package files could not be deleted')"
+RETRYPREV="$PREV"
+signed "$WORK/pk2" "$RETRYPREV" "2026-12-11T06:00:00Z"
+check "a publication after a failed delete succeeds" "0" "$(rc_of sync "$RETRYPREV" "2026-12-11T06:00:00Z")"
+check "its cleanup retries the retired package and its signature" "0" "$(rc_of cleanup "2026-12-11T06:00:00Z" "$RETRYPREV")"
+check "both retired objects were deleted" \
+	"delete arch/x86_64/acme-1.2.2-1-x86_64.pkg.tar.zst
+delete arch/x86_64/acme-1.2.2-1-x86_64.pkg.tar.zst.sig" "$(grep '^delete' "$FAKE_LOG")"
+check "and says why" "1" "$(says 'retired and past')"
+check "and reports the bytes deleted with the signature" "1" "$(says "::notice::1 retired package file(s) were deleted, $kept_bytes bytes with their signatures")"
+check "the replaced package is no longer in the bucket" "yes" \
+	"$([ ! -e "$FAKE_BUCKET/arch/x86_64/acme-1.2.2-1-x86_64.pkg.tar.zst" ] && [ ! -e "$FAKE_BUCKET/arch/x86_64/acme-1.2.2-1-x86_64.pkg.tar.zst.sig" ] && echo yes || echo no)"
 check "the current package is still there" "yes" "$([ -f "$FAKE_BUCKET/arch/x86_64/acme-1.2.3-1-x86_64.pkg.tar.zst" ] && echo yes || echo no)"
-# Weeks after its delete-after time, the file is still in the bucket and the publication of that day still counts it.
+: > "$FAKE_LOG"
+check "the cleanup of a first publication, with no served state, succeeds" "0" "$(rc_of cleanup "$T2" "$WORK/first")"
+check "and deletes nothing" "0" "$(grep -c '^delete' "$FAKE_LOG" || true)"
 V3PREV="$PREV"; T3="2027-01-20T06:00:00Z"
 signed "$WORK/pk2" "$V3PREV" "$T3"
 check "a publication two months later" "0" "$(rc_of sync "$V3PREV" "$T3")"
-kept_bytes=$(($(stat -c %s "$FAKE_BUCKET/arch/x86_64/acme-1.2.2-1-x86_64.pkg.tar.zst") + $(stat -c %s "$FAKE_BUCKET/arch/x86_64/acme-1.2.2-1-x86_64.pkg.tar.zst.sig")))
-check "its cleanup still counts the package retired two months before, and its bytes" "0 1" \
-	"$(cleanup "$T3" > "$WORK/last.out" 2>&1; echo "$? $(says "::warning::1 retired package file(s) are kept in the bucket, $kept_bytes bytes")")"
+check "its cleanup succeeds and the expired object stays absent" "0 yes" \
+	"$(rc_of cleanup "$T3" "$V3PREV") $([ ! -e "$FAKE_BUCKET/arch/x86_64/acme-1.2.2-1-x86_64.pkg.tar.zst" ] && echo yes || echo no)"
+
+echo "-- the current database protects a retired package that returns"
+rm -rf "$FAKE_BUCKET"; cp -r "$WORK/bucket-v2" "$FAKE_BUCKET"; : > "$FAKE_LOG"
+mkdir -p "$WORK/pk3"
+cp "$WORK/pk1/acme-1.2.2-1-x86_64.pkg.tar.zst" "$WORK/pk1/lib-0.1.0-1-any.pkg.tar.zst" "$WORK/pk3/"
+signed "$WORK/pk3" "$V2PREV" "2026-12-10T06:00:00Z"
+check "the retired version can return in a publication" "0" "$(rc_of sync "$V2PREV" "2026-12-10T06:00:00Z")"
+check "cleanup keeps the retired file the current database names" "0" "$(rc_of cleanup "2026-12-10T06:00:00Z" "$V2PREV")"
+check "cleanup says the current database names the retained package" "1" \
+	"$(says '::notice::retaining acme-1.2.2-1-x86_64.pkg.tar.zst: the current database names it')"
+check "the package the database names stays in the bucket" "yes" \
+	"$([ -f "$FAKE_BUCKET/arch/x86_64/acme-1.2.2-1-x86_64.pkg.tar.zst" ] && echo yes || echo no)"
+check "the returned version was not deleted" "0" "$(grep -c '^delete arch/x86_64/acme-1.2.2-1-x86_64.pkg.tar.zst$' "$FAKE_LOG" || true)"
+
+echo "-- retention stays above the recovery window"
+check "KEEP_DAYS is greater than every publication artifact retention" "yes" "$(python3 -I - "$HERE" <<'PYRETENTION'
+import pathlib
+import re
+import runpy
+import sys
+root = pathlib.Path(sys.argv[1])
+constants = runpy.run_path(str(root / "scripts/metadata/dbtool.py"))
+retentions = [int(value) for value in re.findall(r"retention-days: (\d+)", (root / ".github/workflows/publish.yml").read_text())]
+print("yes" if retentions and constants["KEEP_DAYS"] > max(retentions) else "no")
+PYRETENTION
+)"
+check "CACHE_DAYS is the day the mutable objects are cached at the edge" "yes" "$(python3 -I - "$HERE" <<'PYCACHE'
+import pathlib
+import re
+import runpy
+import sys
+root = pathlib.Path(sys.argv[1])
+constants = runpy.run_path(str(root / "scripts/metadata/dbtool.py"))
+max_age = re.search(r'MUTABLE="public, max-age=(\d+)"', (root / "scripts/publish/sync-archive.sh").read_text())
+print("yes" if max_age and constants["CACHE_DAYS"] == int(max_age[1]) // 86400 else "no")
+PYCACHE
+)"
 
 echo "-- refused before a byte is written"
 rm -rf "$FAKE_BUCKET"; cp -r "$WORK/bucket-v1" "$FAKE_BUCKET"; : > "$FAKE_LOG"

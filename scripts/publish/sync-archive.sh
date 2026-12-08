@@ -4,7 +4,7 @@
 #
 #   sync-archive.sh --tree <dir> --previous <dir> --public-key <file> --bucket <name> [--now <time>]
 #   sync-archive.sh --restore --previous <dir> --public-key <file> --bucket <name> [--tree <dir>] [--if-mixed]
-#   sync-archive.sh --cleanup --tree <dir> --bucket <name> [--now <time>]
+#   sync-archive.sh --cleanup --tree <dir> --previous <dir> --public-key <file> --bucket <name> [--now <time>]
 #
 # The credentials are the R2 ones, in the environment. This step holds no signing key, so before it
 # writes anything it reads every signature in the tree back with gpgv against the public key: a tree
@@ -37,9 +37,10 @@
 #      repository before this run, signatures verified) is put back, and the run still fails; where there is
 #      no previous one the objects written are deleted. Reading back is the caller's check, restoring is
 #      this script's.
-#   4. Cleanup, by `--cleanup` and after the caller has read the repository back: it deletes nothing. Every package the state lists
-#      as retired is said to be kept, since a signed database that a client could still hold names it and pacman does not
-#      read the time until which a state is valid, which is what a delete would have to wait for.
+#   4. Cleanup, by `--cleanup` and after the caller has read the repository back: it deletes the packages the signed state
+#      says are retired and past the bound the state records (their delete-after), and keeps the rest. The bound is read
+#      from signed data, never from what happens to be in the bucket: a package is deleted only when no signed database
+#      that a client could still be using names it.
 set -euo pipefail
 export LC_ALL=C
 # Exit status 5 is a refusal that came before the first write: nothing in the bucket was touched, so the caller has nothing to put back.
@@ -83,10 +84,9 @@ while [ "$#" -gt 0 ]; do
 	esac
 	shift 2
 done
-if [ -z "$bucket" ] || { [ "$cleanup_only" = no ] && [ -z "$previous" ]; } || { [ "$restore_only" = no ] && [ -z "$tree" ]; } \
-	|| { [ "$cleanup_only" = no ] && [ -z "$pub" ]; } \
+if [ -z "$bucket" ] || [ -z "$previous" ] || [ -z "$pub" ] || { [ "$restore_only" = no ] && [ -z "$tree" ]; } \
 	|| { [ "$if_mixed" = yes ] && { [ "$restore_only" = no ] || [ -z "$tree" ]; }; }; then
-	echo "::error::usage: sync-archive.sh --tree <dir> --previous <dir> --public-key <file> --bucket <name> | --restore --previous <dir> --public-key <file> --bucket <name> [--tree <dir>] [--if-mixed] | --cleanup --tree <dir> --bucket <name>" >&2
+	echo "::error::usage: sync-archive.sh --tree <dir> --previous <dir> --public-key <file> --bucket <name> | --restore --previous <dir> --public-key <file> --bucket <name> [--tree <dir>] [--if-mixed] | --cleanup --tree <dir> --previous <dir> --public-key <file> --bucket <name>" >&2
 	exit 2
 fi
 [ "$restore_only" = yes ] || [ "$cleanup_only" = yes ] || write_mode=yes
@@ -366,28 +366,73 @@ fi
 
 if [ "$cleanup_only" = yes ]; then
 	dir="$tree/arch/x86_64"
-	# 5. Cleanup, by what the signed state says, never by what is merely absent from the tree.
-	retired="$(python3 -I "$HERE/scripts/metadata/dbtool.py" state-get "$dir/glyndor.state" retired)" \
-		|| { echo "::error::cannot read the retired packages of the state" >&2; exit 1; }
+	# 5. Cleanup, by what the signed states say, never by what is merely absent from the tree. The state that retires a
+	#    package says until when it may still be named by a database a client could be using: its delete-after, the
+	#    validity of the state that named it plus the day the database can still be served from the cache. The state
+	#    this publication publishes keeps expired entries for a month so failed deletions are retried.
+	gpg --homedir "$home" --batch --quiet --import "$pub" 2> /dev/null || { echo "::error::cannot import the public key" >&2; exit 2; }
+	gpg --homedir "$home" --batch --export > "$work/ring.gpg"
+	retired=""
+	gpgv --keyring "$work/ring.gpg" "$dir/glyndor.state.sig" "$dir/glyndor.state" > /dev/null 2>&1 \
+		|| { echo "::error::the state of the tree does not verify with the key of the repository; nothing is deleted" >&2; exit 1; }
+	gpgv --keyring "$work/ring.gpg" "$dir/glyndor.db.tar.zst.sig" "$dir/glyndor.db.tar.zst" > /dev/null 2>&1 \
+		|| { echo "::error::the database of the tree does not verify with the key of the repository; nothing is deleted" >&2; exit 1; }
+	want="$(python3 -I "$HERE/scripts/metadata/dbtool.py" state-get "$dir/glyndor.state" db-sha256)" || exit 1
+	[ "$(sha256sum "$dir/glyndor.db.tar.zst" | cut -d' ' -f1)" = "$want" ] \
+		|| { echo "::error::the database of the tree is not the one its state names; nothing is deleted" >&2; exit 1; }
+	if [ -e "$previous/no-state" ]; then
+		: # nothing was ever published, nothing can be retired
+	else
+		gpgv --keyring "$work/ring.gpg" "$previous/state.sig" "$previous/state" > /dev/null 2>&1 \
+			|| { echo "::error::the state that is served does not verify with the key of the repository; nothing is deleted" >&2; exit 1; }
+	fi
+	generated="$(python3 -I "$HERE/scripts/metadata/dbtool.py" state-get "$dir/glyndor.state" generated)" \
+		|| { echo "::error::cannot read the time of the state that is published" >&2; exit 1; }
+	if [ ! -e "$previous/no-state" ]; then
+		retired="$(python3 -I "$HERE/scripts/metadata/dbtool.py" state-delete "$previous/state" "$generated")" \
+			|| { echo "::error::cannot read the retired packages of the served state" >&2; exit 1; }
+	fi
 	current="$(python3 -I "$HERE/scripts/metadata/dbtool.py" entries "$dir/glyndor.db.tar.zst" | cut -f3)"
-	kept=0 bytes=0 unread=0
-	while read -r file _retired_at _delete_after; do
+	kept=0 kept_bytes=0 unread=0 deleted=0 deleted_bytes=0 failed=0
+	while read -r file _delete_after expired; do
 		[ -n "$file" ] || continue
 		if printf '%s\n' "$current" | grep -qxF -- "$file"; then
+			echo "::notice::retaining $file: the current database names it"; kept=$((kept + 1)); continue
+		fi
+		size=0 there=0
+		for object in "$file" "$file.sig"; do
+			length="$(s3api head-object --bucket "$bucket" --key "$prefix/$object" --output text --query ContentLength 2> /dev/null)" || length=""
+			case "$length" in '' | *[!0-9]*) unread=$((unread + 1)) ;; *) there=1; size=$((size + length)) ;; esac
+		done
+		if [ "$expired" = pending ]; then
+			# The bound has not passed: a database a client could still be using names it.
+			echo "::notice::retaining $file: it may be named until $_delete_after"
+			kept=$((kept + 1))
+			kept_bytes=$((kept_bytes + size))
 			continue
 		fi
-		# Nothing retired is deleted: a client that still holds an earlier signed database, or is served one, accepts its
-		# signature, and only the scripts of this channel read the time until which a state is valid.
-		echo "::notice::retaining $file: clients do not enforce signed-state expiry"
-		kept=$((kept + 1))
+		object_failed=0
 		for object in "$file" "$file.sig"; do
-			size="$(s3api head-object --bucket "$bucket" --key "$prefix/$object" --output text --query ContentLength 2> /dev/null)" || size=""
-			case "$size" in '' | *[!0-9]*) unread=$((unread + 1)) ;; *) bytes=$((bytes + size)) ;; esac
+			s3api delete-object --bucket "$bucket" --key "$prefix/$object" > /dev/null \
+				|| { echo "::error::cannot delete $prefix/$object" >&2; failed=1; object_failed=1; continue; }
 		done
+		[ "$object_failed" -eq 0 ] || continue
+		if [ "$there" -eq 0 ]; then
+			echo "::notice::retaining $file: already gone"
+			kept=$((kept + 1))
+			continue
+		fi
+		echo "deleted $file, retired and past $_delete_after"
+		deleted=$((deleted + 1))
+		deleted_bytes=$((deleted_bytes + size))
 	done <<< "$retired"
-	# Said in the run, where it is seen: what is kept grows with every publication until a bounded retention exists.
+	if [ "$failed" -eq 1 ]; then echo "::error::some retired package files could not be deleted" >&2; exit 1; fi
+	# Said in the run, where it is seen: what the bucket keeps and what it does not.
 	if [ "$kept" -gt 0 ]; then
-		echo "::warning::$kept retired package file(s) are kept in the bucket, $bytes bytes with their signatures ($unread object(s) whose size could not be read): the cleanup deletes nothing, so the bucket grows with every publication"
+		echo "::notice::$kept retired package file(s) are kept, $kept_bytes bytes with their signatures ($unread object(s) whose size could not be read)"
+	fi
+	if [ "$deleted" -gt 0 ]; then
+		echo "::notice::$deleted retired package file(s) were deleted, $deleted_bytes bytes with their signatures"
 	fi
 	echo "cleanup done"
 	exit 0

@@ -84,15 +84,19 @@ A recovery whose previous state has expired takes the same input in `recover.yml
 unless that state is the recorded one. A scheduled run never accepts an expired state,
 and neither do `verify` and `verify-live.yml`.
 
-## What the state keeps listed
+## What the state keeps listed, and what is deleted
 
-Nothing replaced is deleted from the bucket, so the state lists every package file
-that was ever retired, and the cleanup of each publication counts them with their
-size. The list only grows. A state is at most 1 MiB, which is room for about eleven
-thousand files: past that `state-make` refuses to write it and nothing is published.
-The cleanup also asks the bucket for the size of every file listed and of its
-signature, inside the time limit of the `publish` job. A bounded retention, which
-this channel does not have yet, is what takes both limits away.
+The retired list holds the retired package files the bucket still keeps. Each line
+records when the package was retired and until when a database a client could still
+be using may name it (its `delete-after`). Cleanup deletes the package and its
+signature once that time has passed; the state leaves it out a month later, so that a deletion that failed is tried again.
+A package named by the current database is always kept.
+
+The bound is the 14-day validity of the state that named the package plus the day
+its database can still be served from the cache: 15 days. The retired list is bounded,
+so the 1 MiB state cap no longer limits the channel's lifetime. This bound is one day
+above the 14 days a publication's artifacts live, so a recovery always finds the
+packages its database names.
 
 ## The other workflows
 

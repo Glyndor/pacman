@@ -100,6 +100,10 @@ starts with a dot at the root is carried but `.PKGINFO`, `.MTREE`, `.BUILDINFO` 
 There is one repository, `glyndor`, under `arch/x86_64/`. A static binary serves every Arch installation, so the
 file name carries no distribution id. An `any` package is served from the same directory.
 
+A database is good until the `valid-until` of the state that came with it (14 days).
+A client that has not synced for longer must run `pacman -Sy` before installing,
+because a package retired after that may be gone from the server.
+
 ## What the channel does with a release
 
 It resolves the latest release of each declared product once, downloads the exact names, verifies and admits

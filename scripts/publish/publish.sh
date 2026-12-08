@@ -82,9 +82,9 @@ if [ "$ok" = yes ]; then
 		--attempts "${VERIFY_ATTEMPTS:-6}" --delay "${VERIFY_DELAY:-10}" --deep || ok=no
 fi
 if [ "$ok" = yes ]; then
-	# The cleanup comes after the read back; it keeps every retired package, because a signed database that a client could
-	# still hold names it, and says which.
-	if ! bash "$HERE/scripts/publish/sync-archive.sh" --cleanup --tree "$stage" --bucket "$bucket" --now "$now"; then
+	# The cleanup comes after the read back; it deletes what the signed state says is past its bound, and says what it
+	# keeps and why.
+	if ! bash "$HERE/scripts/publish/sync-archive.sh" --cleanup --tree "$stage" --previous "$previous" --public-key "$pub" --bucket "$bucket" --now "$now"; then
 		echo "::error::published and read back, but the cleanup of retired packages failed" >&2
 		exit 1
 	fi

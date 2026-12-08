@@ -235,6 +235,24 @@ check "the next state is made from the one served" "0" "$(rc_of make_state state
 check "its sequence is the next one" "2" "$(tool state-get "$WORK/state2" sequence)"
 check "a package that is no longer in the database is retired, for 15 days" "acme-1.2.2-1-x86_64.pkg.tar.zst 2026-11-24T06:00:00Z 2026-12-09T06:00:00Z" "$(tool state-get "$WORK/state2" retired)"
 check "a package that is still in the database is not retired" "0" "$(tool state-get "$WORK/state2" retired | grep -c 'lib-0.1')"
+check "state-delete compares a non-padded day as a time" \
+	"acme-1.2.2-1-x86_64.pkg.tar.zst 2026-12-10T06:00:00Z pending" \
+	"$(sed 's/2026-12-09T/2026-12-10T/' "$WORK/state2" > "$WORK/state-delete"; tool state-delete "$WORK/state-delete" 2026-12-9T06:00:00Z)"
+check "state-delete expires the package at its bound" \
+	"acme-1.2.2-1-x86_64.pkg.tar.zst 2026-12-10T06:00:00Z expired" \
+	"$(tool state-delete "$WORK/state-delete" 2026-12-10T06:00:00Z)"
+check "state-delete refuses an invalid comparison time" "1" "$(rc_of tool state-delete "$WORK/state2" invalid)"
+check "state-delete refuses an invalid retirement bound" "1" \
+	"$(sed 's/2026-12-10T06:00:00Z/invalid/' "$WORK/state-delete" > "$WORK/state-delete-bad"; rc_of tool state-delete "$WORK/state-delete-bad" 2026-12-9T06:00:00Z)"
+grep -v '^retired' "$WORK/state2" > "$WORK/state-delete-two"
+printf 'retired: acme-1.2.2-1-x86_64.pkg.tar.zst 2026-11-24T06:00:00Z 2026-12-09T06:00:00Z\nretired: lib-0.1.0-1-any.pkg.tar.zst 2026-11-24T06:00:00Z 2026-12-20T06:00:00Z\n' >> "$WORK/state-delete-two"
+check "state-delete lists two retired lines in file-name order: the one whose delete-after passed is expired, the other pending" \
+	"acme-1.2.2-1-x86_64.pkg.tar.zst 2026-12-09T06:00:00Z expired
+lib-0.1.0-1-any.pkg.tar.zst 2026-12-20T06:00:00Z pending" "$(tool state-delete "$WORK/state-delete-two" 2026-12-10T06:00:00Z)"
+check "state-delete on a state with no retired line exits 0" "0" "$(rc_of tool state-delete "$WORK/state1" 2026-12-10T06:00:00Z)"
+check "and prints nothing" "" "$(cat "$WORK/last.out")"
+check "state-delete on a state path that does not exist exits 1" "1" "$(rc_of tool state-delete "$WORK/none" 2026-12-10T06:00:00Z)"
+check "and says it with an ::error:: line" "1" "$(says '::error::')"
 check "a state older than the one served is refused" "1" "$(rc_of make_state state3 "$WORK/state2" 2026-11-23T06:00:00Z "$SERVED")"
 check "and says it is before the one served" "1" "$(says 'before the one served')"
 check "the same second is accepted (a rerun)" "0" "$(rc_of make_state state3 "$WORK/state2" 2026-11-24T06:00:00Z "$SERVED")"
@@ -243,17 +261,26 @@ printf 'acme\t1.2.3-1\tabc\t%s\n' "$A" > "$WORK/served-now.tsv"
 make_state state4 "$WORK/state2" 2026-11-30T06:00:00Z "$WORK/served-now.tsv"
 check "a retired package is carried to the next state with its first dates" "acme-1.2.2-1-x86_64.pkg.tar.zst 2026-11-24T06:00:00Z 2026-12-09T06:00:00Z" "$(tool state-get "$WORK/state4" retired)"
 make_state state5 "$WORK/state4" 2026-12-17T06:00:00Z "$WORK/served-now.tsv"
-check "and is still listed more than a week after its delete-after date, since the bucket still holds it" \
+check "a retired package is still listed a month after its delete-after date, so the deletion is tried again" \
 	"acme-1.2.2-1-x86_64.pkg.tar.zst 2026-11-24T06:00:00Z 2026-12-09T06:00:00Z" "$(tool state-get "$WORK/state5" retired)"
-make_state state5b "$WORK/state5" 2028-12-17T06:00:00Z "$WORK/served-now.tsv"
-check "and two years later, with the same dates" "acme-1.2.2-1-x86_64.pkg.tar.zst 2026-11-24T06:00:00Z 2026-12-09T06:00:00Z" \
-	"$(tool state-get "$WORK/state5b" retired)"
+make_state state5b "$WORK/state4" 2027-01-08T06:00:00Z "$WORK/served-now.tsv"
+check "and it leaves the list when that month is over" "" "$(tool state-get "$WORK/state5b" retired)"
 
 cp "$WORK/state2" "$WORK/state-back"
 printf 'retired: %s 2026-11-24T06:00:00Z 2026-12-09T06:00:00Z\n' "$L" >> "$WORK/state-back"
 make_state state5c "$WORK/state-back" 2026-11-30T06:00:00Z "$WORK/served-now.tsv"
 check "a package that is in the database again leaves the list, and the others stay" "acme-1.2.2-1-x86_64.pkg.tar.zst" \
 	"$(tool state-get "$WORK/state5c" retired | cut -d' ' -f1)"
+check "a retired package one second before its delete-after plus 30 days is made into a state" "0" \
+	"$(rc_of make_state state-grace-in "$WORK/state2" 2027-01-08T05:59:59Z "$WORK/served-now.tsv")"
+check "and is still listed, with its first dates" "acme-1.2.2-1-x86_64.pkg.tar.zst 2026-11-24T06:00:00Z 2026-12-09T06:00:00Z" \
+	"$(tool state-get "$WORK/state-grace-in" retired)"
+grep -v '^retired' "$WORK/state2" > "$WORK/state-grace-two"
+printf 'retired: acme-1.2.2-1-x86_64.pkg.tar.zst 2026-11-24T06:00:00Z 2026-12-09T06:00:00Z\nretired: gone-1.0.0-1-any.pkg.tar.zst 2026-11-24T06:00:00Z 2026-12-20T06:00:00Z\n' >> "$WORK/state-grace-two"
+check "a state made on 10 January 2027 from two retired packages is made" "0" \
+	"$(rc_of make_state state-grace-out "$WORK/state-grace-two" 2027-01-10T06:00:00Z "$WORK/served-now.tsv")"
+check "and only the package still inside its grace stays listed" "gone-1.0.0-1-any.pkg.tar.zst 2026-11-24T06:00:00Z 2026-12-20T06:00:00Z" \
+	"$(tool state-get "$WORK/state-grace-out" retired)"
 
 echo "-- a state has a size cap, and none is cut short at it"
 # pad <bytes>: $WORK/state-big is state2 with retired lines added until it is exactly that long, the last one retired-last
