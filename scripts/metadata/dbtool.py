@@ -5,6 +5,7 @@
   dbtool.py state-make --previous STATE|- --db DB --now ISO --served SERVED --out FILE
   dbtool.py state-check STATE --db DB --now ISO [--to-replace]
   dbtool.py state-get STATE KEY
+  dbtool.py state-delete STATE TIME
 
 `entries` prints what a SERVED database says, one package per line and separated by a TAB: name, pkgver, file, compressed
 size, sha256, architecture. The database is read like input from a hostile server: every extension header (pax, GNU long
@@ -14,7 +15,7 @@ SIGNS is not read from anywhere: mkdb.py writes it from what was admitted.
 
 pacman has no expiry or counter in its database, so the repository carries its own: `state-make` writes the
 state a signature will cover (a sequence number, the time, when it stops being valid, the hash of the databases
-and every package that was replaced, none of which leaves the list because the bucket keeps them all), and
+and every package that was replaced, which leaves the list a month after the recorded bound so failed deletes can be retried), and
 `state-check` refuses one that is expired, from the future, or about another database. With --to-replace an expired one
 passes, with a warning: that is how a publication reads the state it is about to replace, once read-served.sh has
 compared it with the recorded one. A state over 1 MiB is neither written nor read: a reader that stopped at the cap would
@@ -36,7 +37,16 @@ MAX_EXTENSION_BYTES = 1 << 20
 MAX_DB_ENTRIES = 20000
 MAX_DESC_BYTES = 256 * 1024
 VALID_DAYS = 14
-KEEP_DAYS = VALID_DAYS + 1
+# The day the mutable objects (the database group and the pages) are cached at the edge
+# (MUTABLE="public, max-age=86400" in scripts/publish/sync-archive.sh): a database that
+# names a package can still be served for that long after it was replaced.
+CACHE_DAYS = 1
+# How long a retired package is kept: the validity of the state that named it, plus the day
+# the database that named it can still be served from the cache.
+KEEP_DAYS = VALID_DAYS + CACHE_DAYS
+# How long an expired entry stays in the list after its delete-after: every publication in that
+# window tries the deletion again, so one that failed is not left in the bucket for ever.
+GRACE_DAYS = 30
 FUTURE_SECONDS = 300
 MAX_STATE_BYTES = 1 << 20
 FILE_RE = re.compile(r"^[A-Za-z0-9@_+][A-Za-z0-9@._+-]*-[^/\s-]+-[0-9]+-(x86_64|any)\.pkg\.tar\.zst$")
@@ -260,8 +270,10 @@ def cmd_state_make(args):
 			if filename not in current and filename not in listed:
 				delete_after = now + datetime.timedelta(days=KEEP_DAYS)
 				retired.append((filename, now.strftime(TIME_FORMAT), delete_after.strftime(TIME_FORMAT)))
-	# Nothing leaves the list for being old: the cleanup deletes nothing, and the list is what says what the bucket keeps.
-	retired = sorted(item for item in retired if item[0] not in current)
+	# An entry leaves the list GRACE_DAYS after its delete-after, not at it: the publications in that
+	# window try the deletion again, so one whose delete failed is not left in the bucket for ever.
+	retired = sorted(item for item in retired
+		if item[0] not in current and parse_time(item[2]) + datetime.timedelta(days=GRACE_DAYS) > now)
 	lines = [
 		"glyndor-pacman-state: 1", "repository: glyndor", "architecture: x86_64", f"sequence: {sequence}",
 		f"generated: {now.strftime(TIME_FORMAT)}",
@@ -309,6 +321,14 @@ def cmd_state_get(args):
 		raise Refused(f"no key {args.key}")
 
 
+def cmd_state_delete(args):
+	_, retired = parse_state(args.state)
+	now = parse_time(args.time)
+	for filename, _, delete_after in retired:
+		status = "expired" if parse_time(delete_after) <= now else "pending"
+		print(f"{filename} {delete_after} {status}")
+
+
 def main():
 	parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 	sub = parser.add_subparsers(dest="command", required=True)
@@ -325,9 +345,13 @@ def main():
 	cmd = sub.add_parser("state-get")
 	cmd.add_argument("state")
 	cmd.add_argument("key")
+	cmd = sub.add_parser("state-delete")
+	cmd.add_argument("state")
+	cmd.add_argument("time")
 	args = parser.parse_args()
 	try:
-		{"entries": cmd_entries, "state-make": cmd_state_make, "state-check": cmd_state_check, "state-get": cmd_state_get}[args.command](args)
+		{"entries": cmd_entries, "state-make": cmd_state_make, "state-check": cmd_state_check,
+			"state-get": cmd_state_get, "state-delete": cmd_state_delete}[args.command](args)
 	except Refused as exc:
 		print(f"::error::{exc}", file=sys.stderr)
 		return 1
