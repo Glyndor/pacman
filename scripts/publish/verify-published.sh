@@ -40,6 +40,8 @@ fi
 # Compared whole, and never with a glob: https://x@evil.test and http://127.0.0.1:1@evil.test/ are not origins.
 [[ "$url" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?/?$ || "$url" =~ ^http://127\.0\.0\.1:[0-9]+/?$ ]] || { echo "::error::$url is not an https origin (or the loopback, for the tests)" >&2; exit 2; }
 url="${url%/}"
+# The archive sits behind a proxy that refuses clients it cannot name, so every request says who is asking.
+agent='glyndor-pacman'
 dir="$tree/arch/x86_64"
 work="$(mktemp -d)"
 # The agent of the temporary keyring is closed before its folder goes, and the folder of sockets GnuPG made for it goes
@@ -66,7 +68,7 @@ for f in glyndor.db glyndor.db.sig glyndor.db.tar.zst glyndor.db.tar.zst.sig gly
 done
 
 fetch() { # <path> <out>: the HTTP status
-	curl --silent --show-error --location --proto '=https,http' --max-redirs 3 --connect-timeout 20 --max-time 180 \
+	curl --user-agent "$agent" --silent --show-error --location --proto '=https,http' --max-redirs 3 --connect-timeout 20 --max-time 180 \
 		--max-filesize 419430400 --header 'Cache-Control: no-cache' --output "$2" --write-out '%{http_code}' "$url/$1" 2> /dev/null || printf 000
 }
 check_once() { # prints the first thing that is wrong, status 1 if there is one
@@ -108,11 +110,11 @@ check_once() { # prints the first thing that is wrong, status 1 if there is one
 				return 1
 			fi
 		else
-			got="$(curl --silent --head --location --proto '=https,http' --max-redirs 3 --connect-timeout 20 --max-time 60 --write-out '%{http_code} %header{content-length}' --output /dev/null "$url/arch/x86_64/$file" 2> /dev/null || echo '000 0')"
+			got="$(curl --user-agent "$agent" --silent --head --location --proto '=https,http' --max-redirs 3 --connect-timeout 20 --max-time 60 --write-out '%{http_code} %header{content-length}' --output /dev/null "$url/arch/x86_64/$file" 2> /dev/null || echo '000 0')"
 			[ "$got" = "200 $size" ] || { echo "$url/arch/x86_64/$file answers '$got', the database says $size bytes"; return 1; }
 		fi
 		if [ "$deep" != yes ]; then
-			code="$(curl --silent --head --location --proto '=https,http' --max-redirs 3 --connect-timeout 20 --max-time 60 --write-out '%{http_code}' --output /dev/null "$url/arch/x86_64/$file.sig" 2> /dev/null || echo 000)"
+			code="$(curl --user-agent "$agent" --silent --head --location --proto '=https,http' --max-redirs 3 --connect-timeout 20 --max-time 60 --write-out '%{http_code}' --output /dev/null "$url/arch/x86_64/$file.sig" 2> /dev/null || echo 000)"
 			[ "$code" = 200 ] || { echo "$url/arch/x86_64/$file.sig answers $code"; return 1; }
 		fi
 		: "$version $arch"

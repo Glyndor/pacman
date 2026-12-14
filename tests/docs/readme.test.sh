@@ -30,7 +30,7 @@ check "the base of the installer is the host of the README" "1" "$(grep -c 'BASE
 check "the install line of the README is the one the installer runs, with -Syu" "1" "$(grep -c '^pacman -Syu --needed @PRODUCT@ glyndor-keyring$' "$TEMPLATE")"
 check "the README writes pacman -Sy once, in the sentence that says it fails" "1" "$(grep -c 'pacman -Sy[^u]' "$README")"
 check "it names pacman -Sy only to say that it fails" "1" "$(grep -c '`pacman -Sy podup` on its own would be a partial upgrade' "$README")"
-check "the installer URL of the README is the path the installer is served under" "1" "$(grep -c '^curl -fsSL https://pacman.glyndor.net/install/podup | sudo sh$' "$README")"
+check "the installer URL of the README is the path the installer is served under" "1" "$(grep -c '^curl -fsSL --user-agent glyndor-pacman https://pacman.glyndor.net/install/podup | sudo sh$' "$README")"
 check "and its product is a package of the products file" "1" "$(grep -c '^[a-z-]*	podup	' "$HERE/scripts/admit/products.txt")"
 for package in podman podman-docker podup epistle helmly-agent helmly epistle-panel; do
 	check "the README names $package, which the products file declares" "2" "$(grep -c -e "	$package	" -e "\`$package\`" "$README" "$HERE/scripts/admit/products.txt" | awk -F: '{ s += ($2 > 0) } END { print s }')"

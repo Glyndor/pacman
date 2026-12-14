@@ -12,8 +12,10 @@ Take `podup` as the example; the same line works for each package the repository
 one).
 
 ```sh
-curl -fsSL https://pacman.glyndor.net/install/podup | sudo sh
+curl -fsSL --user-agent glyndor-pacman https://pacman.glyndor.net/install/podup | sudo sh
 ```
+
+The repository answers only a client that names itself, which is what `--user-agent glyndor-pacman` is for. `pacman` names itself, so nothing changes in `/etc/pacman.conf`.
 
 The script adds the key of the repository, adds a `[glyndor]` block to `/etc/pacman.conf` (a copy of the old file stays beside
 it) and runs `pacman -Syu --needed podup glyndor-keyring`. **That upgrades the whole system**, not only the package: the repository replaces
@@ -26,7 +28,7 @@ steps by hand:
 1. Download the key and compare its fingerprint with the one below before you trust it.
 
    ```sh
-   curl -fsSL https://pacman.glyndor.net/glyndor-pacman-key.asc -o glyndor-pacman-key.asc
+   curl -fsSL --user-agent glyndor-pacman https://pacman.glyndor.net/glyndor-pacman-key.asc -o glyndor-pacman-key.asc
    gpg --show-keys --with-fingerprint glyndor-pacman-key.asc
    sudo pacman-key --add glyndor-pacman-key.asc
    sudo pacman-key --lsign-key 0EE5C891235BE1CAD2E0ABA477E416B24362E256

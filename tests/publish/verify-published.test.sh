@@ -39,11 +39,12 @@ make_tree "$WORK/tree" "$WORK/pk"/*.pkg.tar.zst
 GLYNDOR_PACMAN_GPG_PRIVATE_KEY="$(cat "$WORK/key/secret.asc")" bash "$HERE/scripts/sign/sign-tree.sh" --tree "$WORK/tree" --manifest "$WORK/tree.manifest" --pkginfo "$WORK/tree.pkginfo.json" \
 	--served "$WORK/first" --public-key "$WORK/key/pub.asc" --fingerprint "$(cat "$WORK/key/fpr")" --now "$NOW" > /dev/null
 printf 'KEY' > "$WORK/tree/glyndor-pacman-key.asc"; printf '<html>' > "$WORK/tree/index.html"; mkdir -p "$WORK/tree/install"; printf '#!/bin/sh\n' > "$WORK/tree/install/acme"
-python3 -I "$FIXTURES/server.py" "$WORK/site" "$WORK/port" --state "$WORK/state" &
+python3 -I "$FIXTURES/server.py" "$WORK/site" "$WORK/port" --state "$WORK/state" --named-clients &
 SERVER=$!
 trap 'close_agents; kill "$SERVER" 2> /dev/null || true; rm -rf "$WORK"' EXIT
 until [ -s "$WORK/port" ]; do sleep 0.1; done
 URL="http://127.0.0.1:$(cat "$WORK/port")"
+check "a client with no name is refused" "403" "$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 5 "$URL/")"
 rc_of() { local rc=0; "$@" > "$WORK/last.out" 2>&1 || rc=$?; echo "$rc"; }
 # says <words>: 1 when the output holds them (the run repeats a message once for each attempt)
 says() { if grep -q -F -- "$1" "$WORK/last.out"; then echo 1; else echo 0; fi; }

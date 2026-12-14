@@ -1,7 +1,7 @@
 #!/bin/sh
 # Set up the Glyndor pacman repository and install @PRODUCT@.
 #
-# Usage: curl -fsSL https://pacman.glyndor.net/install/@PRODUCT@ | sudo sh
+# Usage: curl -fsSL --user-agent glyndor-pacman https://pacman.glyndor.net/install/@PRODUCT@ | sudo sh
 #
 # Generated from scripts/pages/install-template.sh in Glyndor/pacman. Do not edit the published copy.
 #
@@ -49,7 +49,7 @@ if ! printf '%s' "$BASE" | grep -Eq '^(https://[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z
 	die "the base address is not an https host, or the loopback with a port"
 fi
 
-[ "$(id -u)" -eq 0 ] || die "run it as root, for example: curl -fsSL $BASE/install/@PRODUCT@ | sudo sh"
+[ "$(id -u)" -eq 0 ] || die "run it as root, for example: curl -fsSL --user-agent glyndor-pacman $BASE/install/@PRODUCT@ | sudo sh"
 fetcher=curl
 for tool in pacman pacman-key gpg "$fetcher" awk grep; do
 	command -v "$tool" > /dev/null 2>&1 || die "$tool is not installed; this is for Arch Linux and what derives from it"
@@ -59,7 +59,8 @@ done
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT HUP INT TERM
 
-curl --silent --show-error --fail --location --proto '=https,http' --max-redirs 3 --connect-timeout 20 --max-time 60 \
+# The repository answers only a client that names itself.
+curl --user-agent glyndor-pacman --silent --show-error --fail --location --proto '=https,http' --max-redirs 3 --connect-timeout 20 --max-time 60 \
 	--max-filesize 65536 --output "$work/key.asc" "$BASE/glyndor-pacman-key.asc" || die "cannot download the repository key"
 mkdir -m 700 "$work/gnupg"
 fingerprints="$(gpg --homedir "$work/gnupg" --batch --with-colons --import-options show-only --import "$work/key.asc" 2> /dev/null \

@@ -20,11 +20,12 @@ INSTALLER="$WORK/out/acme"
 make_gpg_key "$WORK/other"
 mkdir -p "$WORK/site"
 cp "$HERE/keyring/glyndor-pacman-key.asc" "$WORK/site/glyndor-pacman-key.asc"
-PORT="$(python3 -I -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
-( cd "$WORK/site" && exec python3 -I -m http.server "$PORT" --bind 127.0.0.1 > "$WORK/server.log" 2>&1 ) &
+python3 -I "$HERE/tests/fixtures/pacman/server.py" "$WORK/site" "$WORK/port" --named-clients &
 SERVER=$!
 trap 'kill "$SERVER" 2> /dev/null || true; rm -rf "$WORK"' EXIT
-until curl --silent --max-time 2 "http://127.0.0.1:$PORT/" > /dev/null 2>&1; do sleep 0.2; done
+until [ -s "$WORK/port" ]; do sleep 0.1; done
+PORT="$(cat "$WORK/port")"
+check "a client with no name is refused" "403" "$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 5 "http://127.0.0.1:$PORT/glyndor-pacman-key.asc")"
 export GLYNDOR_PACMAN_BASE="http://127.0.0.1:$PORT"
 mkdir -p "$WORK/bin"
 for tool in pacman pacman-key; do
