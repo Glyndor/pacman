@@ -15,7 +15,8 @@
 # Nothing reaches <out> until every gate has passed, the attestation included: the release is admitted in a folder of
 # its own and moved into <out> at the very end, so a refusal leaves <out> as it was.
 #
-# Exit 0 admitted, 10 the release carries no pacman package of this product, anything else refused.
+# Exit 0 admitted, 10 the repository has no release or its latest carries no pacman package of this
+# product, anything else refused.
 set -euo pipefail
 export LC_ALL=C
 
@@ -64,6 +65,15 @@ stage="$work/stage"
 mkdir -p "$stage"
 dest="$stage/$repo"
 
+# A repository that never released has nothing to admit. The listing must answer for that to be said: a call that fails
+# is an error, not an empty repository.
+releases="$(timeout 120 gh release list --repo "Glyndor/$repo" --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq length)" \
+	|| { echo "::error::could not list the releases of Glyndor/$repo" >&2; exit 1; }
+[[ "$releases" =~ ^[0-9]+$ ]] || { echo "::error::the release listing of Glyndor/$repo answered '$releases', not a count" >&2; exit 1; }
+if [ "$releases" -eq 0 ]; then
+	echo "Glyndor/$repo has no release"
+	exit 10
+fi
 tag="$(timeout 120 gh release view --repo "Glyndor/$repo" --json tagName --jq .tagName)" \
 	|| { echo "::error::could not resolve the latest release of Glyndor/$repo" >&2; exit 1; }
 if [ -z "$tag" ] || [ "$(printf '%s\n' "$tag" | wc -l)" -ne 1 ]; then

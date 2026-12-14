@@ -48,6 +48,10 @@ check "assets that are not packages (binaries, .deb, sums) are ignored" \
 	"2" "$(plan acme v1.2.3 "$A" "$A.sig" acme_1.2.3_amd64.deb acme_1.2.3_amd64.deb.sig components.txt | wc -l)"
 check "a release with no pacman package at all is the 'nothing' status, not an error" \
 	"10" "$(code plan acme v1.2.3 acme_1.2.3_amd64.deb)"
+check "a release with no package is skipped whatever its tag" \
+	"10" "$(code plan acme 'dashboard@1.5.0' dashboard-1.5.0.tar.gz)"
+check "and so is a pre-release with no package" \
+	"10" "$(code plan acme v1.2.3-rc1 acme_1.2.3_amd64.deb)"
 check "podman is admitted whole: both packages, each with its signature" \
 	"4" "$(plan podman v6.2.0+r12 podman-6.2.0+r12-1-x86_64.pkg.tar.zst podman-6.2.0+r12-1-x86_64.pkg.tar.zst.sig \
 		podman-docker-6.2.0+r12-1-any.pkg.tar.zst podman-docker-6.2.0+r12-1-any.pkg.tar.zst.sig | wc -l)"
@@ -74,6 +78,11 @@ check "a name with a slash inside is refused" "1" "$(code plan acme v1.2.3 "$A" 
 check "a glob character in a package-like name is refused" "1" "$(code plan acme v1.2.3 "$A" "$A.sig" "acme-*.pkg.tar.zst")"
 check "a leading dash in a package-like name is refused" "1" "$(code plan acme v1.2.3 "$A" "$A.sig" "--acme.pkg.tar.zst")"
 check "a pre-release tag is refused" "1" "$(code plan acme v1.2.3-rc1 "$A" "$A.sig")"
+check "a release with a package and a tag of another form is refused" "1" "$(code plan acme 'dashboard@1.5.0' "$A" "$A.sig")"
+check "a tag with a path in it and no package is skipped too" "10" "$(code plan acme 'v1.2.3/../x' acme_1.2.3_amd64.deb)"
+check "a release with no asset at all under another tag is skipped" "10" "$(code plan acme 'dashboard@1.5.0')"
+check "a signature alone under another tag is refused" "1" "$(code plan acme 'dashboard@1.5.0' "$A.sig")"
+check "an upper-case package name under another tag is refused" "1" "$(code plan acme 'dashboard@1.5.0' acme-1.2.3-1-x86_64.PKG.TAR.ZST)"
 check "a tag without the v is refused" "1" "$(code plan acme 1.2.3 "$A" "$A.sig")"
 check "a tag with a path in it is refused" "1" "$(code plan acme 'v1.2.3/../x' "$A" "$A.sig")"
 check "the same asset listed twice is refused" "1" "$(code plan acme v1.2.3 "$A" "$A.sig" "$A")"

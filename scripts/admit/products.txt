@@ -15,6 +15,8 @@
 #
 # A repository that has no package of this file in its latest release is skipped with a notice
 # while none of its packages is served; once one is served, its absence stops the publication.
+# The tag of such a release may have any form; a release that carries a package under a tag
+# that is not vX.Y.Z stops the publication.
 # That is how helmly and epistle-panel are ready before they publish: the day their release
 # carries the packages (docs/product-contract.md) they are served, with no change here.
 #
