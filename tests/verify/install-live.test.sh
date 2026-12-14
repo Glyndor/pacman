@@ -33,6 +33,7 @@ printf 'pacman-key %s\n' "$*" >> "$TOOL_LOG"
 TOOL
 cat > "$WORK/bin/curl" <<'TOOL'
 #!/usr/bin/env bash
+printf '%s\n' "$*" >> "$CURL_ARGS"
 out=""
 while [ "$#" -gt 0 ]; do case "$1" in --output) out="$2"; shift 2 ;; *) shift ;; esac; done
 printf 'echo installer-ran >> "$TOOL_LOG"\n' > "$out"
@@ -40,7 +41,7 @@ TOOL
 chmod +x "$WORK/bin/pacman" "$WORK/bin/curl" "$WORK/bin/pacman-key"
 mkdir -p "$WORK/gnupg/private-keys-v1.d"
 export PACMAN_GNUPG_DIR="$WORK/gnupg"
-export PATH="$WORK/bin:$PATH" TOOL_LOG="$WORK/tools.log"
+export PATH="$WORK/bin:$PATH" TOOL_LOG="$WORK/tools.log" CURL_ARGS="$WORK/curl-args.log"
 rc_of() { local rc=0; "$@" > "$WORK/last.out" 2>&1 || rc=$?; echo "$rc"; }
 says() { grep -c -F -- "$1" "$WORK/last.out" || true; }
 run() { : > "$TOOL_LOG"; bash "$SCRIPT" "$@"; }
@@ -73,5 +74,6 @@ check "an install with no base" "2" "$(rc_of run install --package podup --expec
 check "a distribution package that is not a name" "2" "$(rc_of run install --base https://x.example.org --package podup --expect 1.0.0-1 --distro 'a b')"
 check "an option that is not known" "2" "$(rc_of run install --nope x)"
 check "a host that already has a keyring is not initialised again" "0" "$(touch "$WORK/gnupg/private-keys-v1.d/master.key"; run install --base https://pacman.example.org --package podup --expect 1.0.0-1 > /dev/null; grep -c pacman-key "$TOOL_LOG" || true)"
+check "every request names the client" "1" "$(if [ -s "$CURL_ARGS" ] && ! grep -q -v -F -- '--user-agent glyndor-pacman ' "$CURL_ARGS"; then echo 1; else echo 0; fi)"
 
 finish

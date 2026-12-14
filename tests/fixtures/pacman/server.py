@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """A server on the loopback for the tests: it serves a folder, and answers the purge API of Cloudflare.
 
-  server.py ROOT PORT_FILE [--state DIR]
+  server.py ROOT PORT_FILE [--state DIR] [--named-clients]
 
 It writes the port it listens on to PORT_FILE. GET and HEAD serve ROOT (a file named `<DIR>/stale/<path>` is served
 instead of <path> while `<DIR>/stale-count` holds a positive number, which each such answer decrements: the edge that
 still holds the old copy after a purge). POST /zones/<zone>/purge_cache appends the body to `<DIR>/purged.log`, and
 answers `{"success": false}` with 400 when `<DIR>/purge-fails` exists, else `{"success": true}`. Every request is
-appended to `<DIR>/requests.log` as `METHOD PATH`.
+appended to `<DIR>/requests.log` as `METHOD PATH`. With `--named-clients`, a GET or HEAD whose User-Agent does not
+start with `glyndor-pacman` is answered 403 with an empty body and nothing is served, because the archive sits behind
+a proxy that refuses clients it cannot name. POST is not affected.
 """
 import http.server
 import os
@@ -15,6 +17,8 @@ import sys
 
 root, port_file = os.path.abspath(sys.argv[1]), sys.argv[2]
 state = sys.argv[sys.argv.index("--state") + 1] if "--state" in sys.argv else None
+named = "--named-clients" in sys.argv
+AGENT = "glyndor-pacman"
 
 
 def log(name, line):
@@ -40,13 +44,24 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 					return stale
 		return real
 
+	def refuse_unnamed(self):
+		# The archive sits behind a proxy that refuses clients it cannot name; the tests ask for the same.
+		if not named or self.headers.get("User-Agent", "").startswith(AGENT):
+			return False
+		self.send_response(403)
+		self.send_header("Content-Length", "0")
+		self.end_headers()
+		return True
+
 	def do_GET(self):
 		log("requests.log", f"GET {self.path}")
-		super().do_GET()
+		if not self.refuse_unnamed():
+			super().do_GET()
 
 	def do_HEAD(self):
 		log("requests.log", f"HEAD {self.path}")
-		super().do_HEAD()
+		if not self.refuse_unnamed():
+			super().do_HEAD()
 
 	def do_POST(self):
 		length = int(self.headers.get("Content-Length", 0))

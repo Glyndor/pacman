@@ -13,6 +13,8 @@ set -euo pipefail
 export LC_ALL=C
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# The archive sits behind a proxy that refuses clients it cannot name, so every request says who is asking.
+agent='glyndor-pacman'
 url="" key="$HERE/keyring/glyndor-pacman-key.asc" out="" now="" floor=""
 while [ "$#" -gt 0 ]; do
 	[ "$#" -ge 2 ] || { echo "::error::check-served.sh: $1 needs a value" >&2; exit 2; }
@@ -38,7 +40,7 @@ at=()
 [ -z "$floor" ] || at+=(--floor "$floor")
 bash "$HERE/scripts/metadata/read-served.sh" --url "$url" --out "$out" --key "$key" "${at[@]}"
 [ -s "$out/served.tsv" ] || { echo "::error::the repository serves no package" >&2; exit 1; }
-get_to() { curl --silent --location --proto '=https,http' --max-redirs 3 --connect-timeout 20 --max-time 300 --max-filesize 419430400 --output "$2" --write-out '%{http_code}' "$1" 2> /dev/null || echo 000; }
+get_to() { curl --user-agent "$agent" --silent --location --proto '=https,http' --max-redirs 3 --connect-timeout 20 --max-time 300 --max-filesize 419430400 --output "$2" --write-out '%{http_code}' "$1" 2> /dev/null || echo 000; }
 home="$work/gnupg"
 mkdir -m 700 "$home"
 gpg --homedir "$home" --batch --quiet --import "$key" 2> /dev/null || { echo "::error::cannot import the public key $key" >&2; exit 2; }
@@ -56,7 +58,7 @@ while IFS=$'\t' read -r name _version file size sha _arch; do
 		|| { echo "::error::the signature served for $file does not verify it with the key of this repository" >&2; exit 1; }
 	: "$size"
 done <<< "$entries"
-code="$(curl --silent --location --proto '=https,http' --max-redirs 3 --connect-timeout 20 --max-time 60 --max-filesize 65536 --output "$work/key.asc" --write-out '%{http_code}' "$url/glyndor-pacman-key.asc" 2> /dev/null || echo 000)"
+code="$(curl --user-agent "$agent" --silent --location --proto '=https,http' --max-redirs 3 --connect-timeout 20 --max-time 60 --max-filesize 65536 --output "$work/key.asc" --write-out '%{http_code}' "$url/glyndor-pacman-key.asc" 2> /dev/null || echo 000)"
 [ "$code" = 200 ] || { echo "::error::$url/glyndor-pacman-key.asc answers $code" >&2; exit 1; }
 cmp -s "$work/key.asc" "$key" || { echo "::error::the key served is not the key of this repository" >&2; exit 1; }
 echo "the repository served at $url holds together: $(wc -l < "$out/served.tsv") package(s), the state is current"

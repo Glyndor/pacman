@@ -36,6 +36,8 @@ case "$mode" in install | upgrade) ;; *) echo "::error::usage: install-live.sh i
 [ "$mode" = upgrade ] || [ -n "$base" ] || { echo "::error::install needs --base" >&2; exit 2; }
 [ -z "$distro" ] || [[ "$distro" =~ ^[a-z0-9@_+][a-z0-9@._+-]+$ ]] || { echo "::error::--distro is a package name" >&2; exit 2; }
 
+# The archive sits behind a proxy that refuses clients it cannot name, so every request says who is asking.
+agent='glyndor-pacman'
 installed() { pacman -Q "$package" | awk '{ print $2 }'; }
 if [ "$mode" = install ]; then
 	# A container image of Arch has the keys of the distribution but no master key of its own; an installed host has one. The
@@ -48,7 +50,7 @@ if [ "$mode" = install ]; then
 	[ -z "$distro" ] || pacman -S --noconfirm "$distro" > /dev/null
 	installer="$(mktemp)"
 	trap 'rm -f "$installer"' EXIT
-	curl --silent --show-error --fail --location --proto '=https,http' --max-time 60 --connect-timeout 20 --output "$installer" "$base/install/$package"
+	curl --user-agent "$agent" --silent --show-error --fail --location --proto '=https,http' --max-time 60 --connect-timeout 20 --output "$installer" "$base/install/$package"
 	# The command of the README, with its prompts answered: pacman asks before it removes what a package replaces.
 	# shellcheck disable=SC2016 # the inner shell expands INSTALLER
 	env GLYNDOR_PACMAN_BASE="$base" ${fpr:+GLYNDOR_PACMAN_FPR="$fpr"} INSTALLER="$installer" sh -c 'yes | sh "$INSTALLER"'

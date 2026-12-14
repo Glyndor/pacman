@@ -69,9 +69,11 @@ work="$(mktemp -d)"
 trap 'gpgconf --homedir "$work/gnupg" --kill all > /dev/null 2>&1 || true; gpgconf --homedir "$work/gnupg" --remove-socketdir > /dev/null 2>&1 || true; rm -rf "$work"' EXIT
 base="$url/arch/x86_64"
 names=(glyndor.db.tar.zst glyndor.db.tar.zst.sig glyndor.db glyndor.db.sig glyndor.state glyndor.state.sig)
+# The archive sits behind a proxy that refuses clients it cannot name, so every request says who is asking.
+agent='glyndor-pacman'
 
 # fetch <name>: the HTTP status, with the body in <dir>/<name> when it is 200
-curl_get() { curl --silent --show-error --location --proto '=https,http' --max-redirs 3 --connect-timeout 20 --max-time 180 --max-filesize 134217728 "$@"; }
+curl_get() { curl --user-agent "$agent" --silent --show-error --location --proto '=https,http' --max-redirs 3 --connect-timeout 20 --max-time 180 --max-filesize 134217728 "$@"; }
 fetch() {
 	local code
 	code="$(curl_get --output "$out/$1" --write-out '%{http_code}' "$base/$1")" || code=000

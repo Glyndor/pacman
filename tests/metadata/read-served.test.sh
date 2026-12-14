@@ -32,13 +32,15 @@ publish() {
 		--now "$NOW" > /dev/null
 	rm -rf "$1"; mkdir -p "$1"; cp -r "$WORK/tree/arch" "$1/"; rm -rf "$WORK/tree" "$WORK/tree.manifest" "$WORK/tree.pkginfo.json"
 }
-PORT="$(python3 -I -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
 mkdir -p "$WORK/site"
-( cd "$WORK/site" && exec python3 -I -m http.server "$PORT" --bind 127.0.0.1 > "$WORK/server.log" 2>&1 ) &
+python3 -I "$FIXTURES/server.py" "$WORK/site" "$WORK/port" --named-clients &
 SERVER=$!
 trap 'kill "$SERVER" 2> /dev/null || true; rm -rf "$WORK"' EXIT
+until [ -s "$WORK/port" ]; do sleep 0.1; done
+PORT="$(cat "$WORK/port")"
 until curl --silent --max-time 2 "http://127.0.0.1:$PORT/" > /dev/null 2>&1; do sleep 0.2; done
 URL="http://127.0.0.1:$PORT"
+check "a client with no name is refused" "403" "$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 5 "$URL/")"
 echo none > "$WORK/floor-none"
 read_it() { # [options]: the result is in $WORK/out
 	rm -rf "$WORK/out"

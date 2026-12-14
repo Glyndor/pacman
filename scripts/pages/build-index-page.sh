@@ -31,7 +31,7 @@ entries="$(python3 -I "$HERE/scripts/metadata/dbtool.py" entries "$db")" || { ec
 <h1>Glyndor pacman repository</h1>
 <p>Packages for Arch Linux (x86_64), signed with the key whose fingerprint is in the
 <a href="https://github.com/Glyndor/pacman#readme">README</a>. Compare it there before you trust this page.</p>
-<p>The install command upgrades the system: <code>curl -fsSL https://pacman.glyndor.net/install/PACKAGE | sudo sh</code></p>
+<p>The install command upgrades the system: <code>curl -fsSL --user-agent glyndor-pacman https://pacman.glyndor.net/install/PACKAGE | sudo sh</code></p>
 <ul>
 HTML
 	while IFS=$'\t' read -r name version _file _size _sha _arch; do
@@ -39,7 +39,7 @@ HTML
 		# Package names and versions were checked by dbtool.py; the page does not rely on that alone.
 		[[ "$name" =~ ^[a-z0-9@_+][a-z0-9@._+-]+$ ]] || { echo "::error::refusing a package name that is not safe to print: $name" >&2; exit 1; }
 		[[ "$version" =~ ^[A-Za-z0-9._+:~-]+$ ]] || { echo "::error::refusing a version that is not safe to print: $version" >&2; exit 1; }
-		printf '<li><code>%s</code> %s: <code>curl -fsSL https://pacman.glyndor.net/install/%s | sudo sh</code></li>\n' "$name" "$version" "$name"
+		printf '<li><code>%s</code> %s: <code>curl -fsSL --user-agent glyndor-pacman https://pacman.glyndor.net/install/%s | sudo sh</code></li>\n' "$name" "$version" "$name"
 	done <<< "$entries"
 	cat <<'HTML'
 </ul>
