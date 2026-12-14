@@ -148,6 +148,9 @@ def make_plan(products, repo, tag, assets):
 	"""The exact files of this release for this channel: [(kind, package, arch, name, size, digest)]."""
 	match = TAG_RE.match(tag)
 	if not match:
+		# A release with no package is not this channel's to judge: a product may tag in a form of its own until it ships one.
+		if not any(PACMAN_ASSET_RE.search(name) for name, _size, _digest in assets):
+			return []
 		raise Refused(f"the tag {tag!r} is not vX.Y.Z or vX.Y.Z+rN; the channel serves stable releases only")
 	version = match.group(1)
 	expected = {}

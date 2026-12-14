@@ -7,7 +7,10 @@ without a change to the channel, the day its release carries the files below.
 ## What the release carries
 
 One GitHub release per tag `vX.Y.Z`. Only stable tags are read: the channel takes the release GitHub
-marks as latest, which is never a pre-release. For each package the product ships on pacman:
+marks as latest, which is never a pre-release. A release that carries no pacman package is skipped
+whatever its tag; one that carries a package under another form of tag stops the publication.
+
+For each package the product ships on pacman:
 
 | asset | content |
 |---|---|

@@ -117,4 +117,14 @@ release; rm -f "$FAKE_RELEASES/acme/LATEST"
 check "a latest release that cannot be resolved" "1" "$(rc_of admit)"
 check "the repository's own key files are used when none is given" "1" "$(rc_of bash "$SCRIPT" --repo acme --out "$WORK/default$N" --products "$WORK/products.txt")"
 
+echo "-- a repository that never released"
+release; mkdir -p "$FAKE_RELEASES/quiet"
+quiet() { # the same call for repository quiet, which has a folder and no release
+	: > "$FAKE_LOG"
+	bash "$SCRIPT" --repo quiet --out "$WORK/quiet$N" --products "$WORK/products.txt" --ed25519-keys "$KEYS/release.b64"
+}
+check "a repository with no release is the 'nothing' status" "10" "$(rc_of quiet)"
+check "and nothing is downloaded or resolved for it" "0" "$(grep -c -e 'release download' -e 'release view' "$FAKE_LOG" || true)"
+check "a listing that fails is an error, not an empty repository" "1" "$(FAKE_LIST_FAILS=1 rc_of quiet)"
+
 finish

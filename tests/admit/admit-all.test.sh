@@ -160,4 +160,18 @@ releases
 check "a products file with no product is a configuration error, not an empty publication" "2" "$(rc_of admit "$WORK/served-none" --first-publication --products "$WORK/products-empty")"
 check "and says that it declares no product" "1" "$(says 'declares no product')"
 check "and nothing is left in the output folder" "0" "$(find "$WORK/out$N" -mindepth 1 2> /dev/null | wc -l)"
+
+echo "-- a product with no release"
+releases; mkdir -p "$FAKE_RELEASES/quiet"
+printf 'acme\tacme\tx86_64\t-\nthird\tthird\tx86_64\t-\nquiet\tquiet\tx86_64\t-\n' > "$WORK/products-quiet.txt"
+printf 'acme\trelease.yml\nthird\trelease.yml\nquiet\trelease.yml\n' > "$WORK/signers-quiet.txt"
+quiet_run() { # the products of this section, with quiet, which has a folder and no release
+	rm -rf "$WORK/outq"
+	bash "$SCRIPT" --out "$WORK/outq" --served "$WORK/served-two" --products "$WORK/products-quiet.txt" --ed25519-keys "$KEYS/release.b64" \
+		--mldsa-keys "$WORK/none.b64" --pq-required "$WORK/none" --signers "$WORK/signers-quiet.txt" --paths "$FIXTURES/paths-permissive.txt"
+}
+check "a product with no release is skipped with a notice, and the run exits 0" "0" "$(rc_of quiet_run)"
+check "the notice says that it is skipped" "1" "$(says 'Glyndor/quiet has no pacman package yet and none is served: skipped')"
+check "the other two are still admitted" "acme
+third" "$(cut -f1 "$WORK/outq/manifest.tsv")"
 finish

@@ -5,11 +5,14 @@
 #   $FAKE_RELEASES/<repo>/<tag>/<asset>     the assets of that release
 #
 # Calls it understands: release view [<tag>] --repo Glyndor/<repo> --json tagName|assets [--jq .tagName],
+# release list --repo Glyndor/<repo> --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq length
+# (1 when the repository has a LATEST file or a release folder, 0 when it has neither),
 # release download <tag> --repo Glyndor/<repo> --pattern <glob> --dir <dir> [--clobber], and attestation
 # verify <file> --repo Glyndor/<repo> --source-ref <ref> --source-digest <sha> --signer-workflow <path> --deny-self-hosted-runners (all five
 # are required), and api repos/Glyndor/<repo>/commits/refs/tags/<tag> --jq .sha. FAKE_DIGEST=1 adds the sha256
 # GitHub lists. FAKE_UNDERSTATE names the assets (one per line) whose size the listing understates (1000). FAKE_NO_ATTEST names the files (one per line) whose attestation fails. FAKE_ATTEST_TAG is the tag
-# the attestations were made for (default: whatever is asked), FAKE_ATTEST_DIGEST the commit. Every call is appended to $FAKE_LOG when it is set.
+# the attestations were made for (default: whatever is asked), FAKE_ATTEST_DIGEST the commit. FAKE_LIST_FAILS makes the
+# release listing fail. Every call is appended to $FAKE_LOG when it is set.
 set -euo pipefail
 export LC_ALL=C
 [ -z "${FAKE_LOG:-}" ] || printf 'gh %s\n' "$*" >> "$FAKE_LOG"
@@ -35,6 +38,8 @@ while [ "$#" -gt 0 ]; do
 		--pattern) pattern="$2"; shift 2 ;;
 		--dir) dir="$2"; shift 2 ;;
 		--clobber) shift ;;
+		--exclude-drafts|--exclude-pre-releases) shift ;;
+		--limit) shift 2 ;;
 		--source-ref) source_ref="$2"; shift 2 ;;
 		--source-digest) source_digest="$2"; shift 2 ;;
 		--deny-self-hosted-runners) deny_self_hosted=1; shift ;;
@@ -72,6 +77,19 @@ PY
 				;;
 			*) echo "fake-gh: unsupported --json $json" >&2; exit 64 ;;
 		esac
+		;;
+	"release list")
+		if [ -n "${FAKE_LIST_FAILS:-}" ]; then echo "fake-gh: the listing failed" >&2; exit 1; fi
+		[ -d "$root/$repo" ] || { echo "fake-gh: no repository $repo" >&2; exit 1; }
+		if [ "$json" != tagName ] || [ "$jq_filter" != length ]; then
+			echo "fake-gh: unsupported release list --json $json --jq $jq_filter" >&2
+			exit 64
+		fi
+		if [ -e "$root/$repo/LATEST" ] || [ -n "$(find "$root/$repo" -mindepth 1 -maxdepth 1 -type d -print -quit)" ]; then
+			echo 1
+		else
+			echo 0
+		fi
 		;;
 	"release download")
 		folder="$root/$repo/$tag"
