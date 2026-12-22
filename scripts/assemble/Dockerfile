@@ -2,4 +2,4 @@
 # so that Dependabot (docker ecosystem) reads it and proposes a newer digest of the same tag in a pull request, which runs the
 # whole suite against it. Read by arch-image.sh, which prints the reference every script and test uses, and which refuses a
 # file that has anything but this one line.
-FROM docker.io/library/archlinux:latest@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc
+FROM docker.io/library/archlinux:latest@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c
