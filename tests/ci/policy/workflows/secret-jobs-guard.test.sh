@@ -65,7 +65,7 @@ done
 check "the variables the workflow lists as its own are not an offence" "" "$(audit "$(plant wfenvok "env:
   ARCHIVE_URL: https://example.org
   BUCKET: b
-  FINGERPRINT: 0EE5C891235BE1CAD2E0ABA477E416B24362E256
+  FINGERPRINT: 4C48E135D4C0454F2399CB3A0707655C657AF921
 $(job "$ENV" "$GUARD" '')")")"
 check "an env that is an expression and not a map fails" "1" "$(audit "$(plant envexpr "env: \${{ fromJSON('{}') }}
 $(job "$ENV" "$GUARD" '')")" | grep -c 'cannot be read as a workflow')"
