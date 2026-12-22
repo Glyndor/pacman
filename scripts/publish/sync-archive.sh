@@ -178,6 +178,11 @@ if [ "$restore_only" = no ] && [ "$cleanup_only" = no ]; then
 fi
 
 s3api() { timeout 600 aws s3api "$@"; }
+# The CLI may open its error with a blank line and "aws: [ERROR]: ". That opening is dropped; the rest is compared whole.
+bare_error() {
+	local text="${1#$'\n'}"
+	printf '%s' "${text#"aws: [ERROR]: "}"
+}
 IMMUTABLE="public, max-age=31536000, immutable"
 MUTABLE="public, max-age=86400"
 # head <key>: prints the SHA-256 kept in the object's metadata; status 3 when there is no such object
@@ -189,7 +194,7 @@ head_sha() {
 	fi
 	# Only the exact answer of a head of an object that is not there is "no such object"; any other text, a 404 of something else
 	# among them, is a failure that stops the run.
-	[ "$out" != "An error occurred (404) when calling the HeadObject operation: Not Found" ] || return 3
+	[ "$(bare_error "$out")" != "An error occurred (404) when calling the HeadObject operation: Not Found" ] || return 3
 	echo "::error::cannot read $1: $out" >&2
 	return 1
 }
@@ -200,7 +205,7 @@ fetch() {
 	if out="$(s3api get-object --bucket "$bucket" --key "$1" "$2" 2>&1)"; then
 		return 0
 	fi
-	[ "$out" != "$NOSUCHKEY" ] || return 3
+	[ "$(bare_error "$out")" != "$NOSUCHKEY" ] || return 3
 	echo "::error::cannot read $1: $out" >&2
 	return 1
 }

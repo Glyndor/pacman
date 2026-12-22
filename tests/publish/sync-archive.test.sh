@@ -326,6 +326,9 @@ check "the same for the read of the live state" "5" "$(rc_of sync "$WORK/first" 
 unset FAKE_GET_ERROR
 fresh_bucket
 check "the exact answer of a head of an object that is not there is 'no such object': the first publication goes through" "0" "$(rc_of sync "$WORK/first" "$T0")"
+fresh_bucket; export FAKE_ERROR_PREFIX=$'\naws: [ERROR]: '
+check "the same answers behind the CLI's error opening are 'no such object' too" "0" "$(rc_of sync "$WORK/first" "$T0")"
+unset FAKE_ERROR_PREFIX
 fresh_bucket; export FAKE_NO_COND_SUPPORT=1
 check "a CLI with no --if-none-match still publishes" "0" "$(rc_of sync "$WORK/first" "$T0")"
 check "and says that the head alone protects the immutable objects" "1" "$(says 'has no --if-none-match')"

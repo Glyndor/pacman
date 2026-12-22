@@ -57,7 +57,7 @@ case "$action" in
 	get-object)
 		if [ -n "${FAKE_GET_ERROR:-}" ]; then echo "$FAKE_GET_ERROR" >&2; exit 254; fi
 		if [ -f "$root/$key" ]; then cp "$root/$key" "$outfile"; echo '{}'; exit 0; fi
-		echo "An error occurred (NoSuchKey) when calling the GetObject operation: The specified key does not exist." >&2
+		printf '%sAn error occurred (NoSuchKey) when calling the GetObject operation: The specified key does not exist.\n' "${FAKE_ERROR_PREFIX:-}" >&2
 		exit 254
 		;;
 	head-object)
@@ -65,7 +65,7 @@ case "$action" in
 		if [ -n "${FAKE_HIDE_HEAD:-}" ] && [[ "$key" == *"$FAKE_HIDE_HEAD"* ]] && [ "$(cat "$root/.hidden/${key//\//_}" 2> /dev/null || echo 0)" -lt "${FAKE_HIDE_COUNT:-1}" ]; then
 			mkdir -p "$root/.hidden"
 			printf '%s\n' "$(($(cat "$root/.hidden/${key//\//_}" 2> /dev/null || echo 0) + 1))" > "$root/.hidden/${key//\//_}"
-			echo "An error occurred (404) when calling the HeadObject operation: Not Found" >&2
+			printf '%sAn error occurred (404) when calling the HeadObject operation: Not Found\n' "${FAKE_ERROR_PREFIX:-}" >&2
 			exit 254
 		fi
 		if [ -f "$root/$key" ]; then
@@ -73,7 +73,7 @@ case "$action" in
 			elif [ -f "$meta" ]; then cat "$meta"; else echo None; fi
 			exit 0
 		fi
-		echo "An error occurred (404) when calling the HeadObject operation: Not Found" >&2
+		printf '%sAn error occurred (404) when calling the HeadObject operation: Not Found\n' "${FAKE_ERROR_PREFIX:-}" >&2
 		exit 254
 		;;
 	put-object)
