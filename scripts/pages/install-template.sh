@@ -20,7 +20,7 @@ install_main() {
 set -eu
 
 BASE="${GLYNDOR_PACMAN_BASE:-https://pacman.glyndor.net}"
-DEFAULT_FPR="0EE5C891235BE1CAD2E0ABA477E416B24362E256"
+DEFAULT_FPR="4C48E135D4C0454F2399CB3A0707655C657AF921"
 # For a repository of another key (a fork, a rehearsal). It is said aloud, like the base: this constant is what protects the install.
 FPR="${GLYNDOR_PACMAN_FPR:-$DEFAULT_FPR}"
 CONF="${PACMAN_CONF:-/etc/pacman.conf}"

@@ -13,7 +13,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 . "$HERE/tests/fixtures/pacman/lib.sh"
 RUN="$HERE/scripts/assemble/run-in-arch.sh"
 KEY="$HERE/keyring/glyndor-pacman-key.asc"
-FPR=0EE5C891235BE1CAD2E0ABA477E416B24362E256
+FPR=4C48E135D4C0454F2399CB3A0707655C657AF921
 mkdir -p "$WORK/w"
 chmod 777 "$WORK/w"
 cp "$KEY" "$WORK/w/key.asc"
@@ -67,8 +67,8 @@ cat > "$WORK/w/install.sh" <<'SH'
 set -e
 pacman-key --init > /dev/null 2>&1
 pacman -U --noconfirm /work/one/glyndor-keyring-1.0.1700000000-1-any.pkg.tar.zst > /work/install.log 2>&1
-pacman-key --list-keys 0EE5C891235BE1CAD2E0ABA477E416B24362E256 > /work/list.log 2>&1
-pacman-key --finger 0EE5C891235BE1CAD2E0ABA477E416B24362E256 > /work/finger.log 2>&1
+pacman-key --list-keys 4C48E135D4C0454F2399CB3A0707655C657AF921 > /work/list.log 2>&1
+pacman-key --finger 4C48E135D4C0454F2399CB3A0707655C657AF921 > /work/finger.log 2>&1
 SH
 chmod 644 "$WORK/w/install.sh"
 image="$(bash "$HERE/scripts/assemble/arch-image.sh")"

@@ -71,7 +71,7 @@ Include = /etc/pacman.d/mirrorlist" "$(cat "$WORK/pacman.conf")"
 check "the old file is kept beside it" "$(cat "$CONF_TEMPLATE")" "$(cat "$WORK/pacman.conf.glyndor-backup")"
 check "the key is added, then trusted locally by its fingerprint, then the package is installed with a system upgrade" \
 	"pacman-key --add KEY
-pacman-key --lsign-key 0EE5C891235BE1CAD2E0ABA477E416B24362E256
+pacman-key --lsign-key 4C48E135D4C0454F2399CB3A0707655C657AF921
 pacman -Syu --needed acme glyndor-keyring" "$(sed -E 's|^(pacman-key --add ).*|\1KEY|' "$TOOL_LOG")"
 check "it never runs -Sy, which is a partial upgrade" "0" "$(grep -c -e ' -Sy ' -e ' -Sy$' "$TOOL_LOG" || true)"
 check "it says that a base other than the real one is in use" "1" "$(says 'using http://127.0.0.1')"

@@ -157,7 +157,7 @@ check "and says that it is not the tar stream that is rebuilt" "1" "$(says 'byte
 echo "-- the files"
 bad "an .INSTALL with another line" ".INSTALL is not the fixed script" 'x = next(i for i in m if i[0] == ".INSTALL"); x[2] = x[2] + b"rm -rf /\n"'
 bad "an .INSTALL that is empty" ".INSTALL is not the fixed script" 'x = next(i for i in m if i[0] == ".INSTALL"); x[2] = b""'
-bad "a revocation list that is not empty" "revocation list is not empty" 'x = next(i for i in m if i[0].endswith("glyndor-revoked")); x[2] = b"0EE5C891235BE1CAD2E0ABA477E416B24362E256\n"'
+bad "a revocation list that is not empty" "revocation list is not empty" 'x = next(i for i in m if i[0].endswith("glyndor-revoked")); x[2] = b"4C48E135D4C0454F2399CB3A0707655C657AF921\n"'
 OTHER="$(cat "$WORK/other/fpr")"
 bad "a trust file that names another key" "trust file does not name" "x = next(i for i in m if i[0].endswith('glyndor-trusted')); x[2] = b'$OTHER:4:\n'"
 bad "a trust file with a second key" "trust file does not name" "x = next(i for i in m if i[0].endswith('glyndor-trusted')); x[2] = x[2] + b'$OTHER:4:\n'"

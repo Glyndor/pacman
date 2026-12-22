@@ -21,7 +21,7 @@ export LC_ALL=C
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 KEY="$HERE/keyring/glyndor-pacman-key.asc"
-EXPECTED="0EE5C891235BE1CAD2E0ABA477E416B24362E256"
+EXPECTED="4C48E135D4C0454F2399CB3A0707655C657AF921"
 LABEL="Glyndor pacman repository signing key <pacman@glyndor.net>"
 WORK="$(mktemp -d)"
 # Every agent this test starts lives in a scratch home under $WORK and is stopped by

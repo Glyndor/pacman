@@ -31,7 +31,7 @@ steps by hand:
    curl -fsSL --user-agent glyndor-pacman https://pacman.glyndor.net/glyndor-pacman-key.asc -o glyndor-pacman-key.asc
    gpg --show-keys --with-fingerprint glyndor-pacman-key.asc
    sudo pacman-key --add glyndor-pacman-key.asc
-   sudo pacman-key --lsign-key 0EE5C891235BE1CAD2E0ABA477E416B24362E256
+   sudo pacman-key --lsign-key 4C48E135D4C0454F2399CB3A0707655C657AF921
    ```
 
 2. Put this block in `/etc/pacman.conf` **above** `[core]`:
@@ -54,7 +54,7 @@ The packages and the database are signed with an OpenPGP Ed25519 key that belong
 `keyring/glyndor-pacman-key.asc`, and its fingerprint is:
 
 ```text
-0EE5 C891 235B E1CA D2E0 ABA4 77E4 16B2 4362 E256
+4C48 E135 D4C0 454F 2399 CB3A 0707 655C 657A F921
 ```
 
 The tests of this repository fail if the key in `keyring/` is not the one written here.
