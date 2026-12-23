@@ -13,12 +13,14 @@
 #   * a reusable workflow is judged by its own file, and the caller by its.
 #
 # So every workflow declares its permissions at the top, each job that declares its
-# own does so with read scopes only, and anything else is a failure. There are two
+# own does so with read scopes only, and anything else is a failure. There are three
 # exceptions. `security-events: write` in codeql.yml is how CodeQL uploads its results,
 # held beside a read-only token, no secret and no tool installed. `issues: write` in
 # publication-notice.yml is how a publication that did not finish is reported: that job
 # starts when the publication ends, checks nothing out and reads no secret, which
-# publication-recovery.test.sh holds. Any other write scope, or one of these anywhere
+# publication-recovery.test.sh holds. `scheduled-retry.yml` runs on main only, never on a pull
+# request, and holds `actions: write` to start a failed scheduled run again and `issues: write` to
+# say what failed, which is its one job. Any other write scope, or one of these anywhere
 # else, is a decision for a pull request that changes this test and says why.
 #
 # For the same reason nothing here cancels another run. A job that cancels the other
@@ -63,7 +65,8 @@ import yaml
 
 
 # (workflow file, scope): the write scopes a workflow may grant to a job of its own.
-ALLOWED = {("codeql.yml", "security-events: write"), ("publication-notice.yml", "issues: write")}
+ALLOWED = {("codeql.yml", "security-events: write"), ("publication-notice.yml", "issues: write"),
+           ("scheduled-retry.yml", "actions: write"), ("scheduled-retry.yml", "issues: write")}
 
 
 def scopes(value):

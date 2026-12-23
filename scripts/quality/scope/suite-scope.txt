@@ -198,6 +198,11 @@ tests/monitoring/check-tool-versions.test.sh
 	scripts/monitoring/check-tool-versions.sh
 	.github/workflows/**
 
+tests/monitoring/retry-scheduled.test.sh
+	scripts/monitoring/retry-scheduled.sh
+	.github/workflows/scheduled-retry.yml
+	tests/monitoring/**
+
 tests/pages/build-index-page.test.sh
 	scripts/pages/**
 	scripts/metadata/**
