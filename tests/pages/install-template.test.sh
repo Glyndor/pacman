@@ -70,7 +70,7 @@ run_tty() {
 	cp "$CONF_TEMPLATE" "$WORK/pacman.conf"
 	rm -f "$WORK/pacman.conf.glyndor-backup"
 	: > "$TOOL_LOG"; rm -f "$TOOL_LOG.stdin"
-	PACMAN_CONF="$WORK/pacman.conf" script -qec "sh '$INSTALLER'" /dev/null < /dev/null > "$WORK/last.out" 2>&1
+	PACMAN_CONF="$WORK/pacman.conf" script -qec "cat '$INSTALLER' | sh" /dev/null < /dev/null > "$WORK/last.out" 2>&1
 }
 rc_of() { local rc=0; "$@" > "$WORK/last.out" 2>&1 || rc=$?; echo "$rc"; }
 says() { grep -c -F -- "$1" "$WORK/last.out" || true; }
@@ -146,7 +146,7 @@ check "the keyring with a secret key runs neither" "0" "$(FAKE_GPGDIR="$WORK/kr-
 check "and says nothing about initialising" "0" "$(says 'initialising')"
 
 echo "-- the question of pacman -Syu, on a terminal and without one"
-check "with a terminal, pacman is given the terminal to ask on" "1" "$(run_tty >/dev/null; grep -c 'reads a terminal' "$TOOL_LOG.stdin" || true)"
+check "with a terminal, pacman is given the terminal to ask on" "pacman reads a terminal" "$(run_tty >/dev/null; cat "$TOOL_LOG.stdin" 2>/dev/null || true)"
 check "and the package is installed without --noconfirm" "1" "$(grep -c 'pacman -Syu --needed acme glyndor-keyring$' "$TOOL_LOG" || true)"
 check "and the run goes on to the end" "0" "$(run_tty; echo $?)"
 
