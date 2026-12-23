@@ -106,6 +106,7 @@ packages its database names.
 | `tests.yml` | every pull request | the checks of a pull request that are this repository's own (see [CONTRIBUTING.md](../CONTRIBUTING.md)) |
 | `codeql.yml` | pull requests into `main`, pushes to `main`, Mondays 05:23 UTC | the analysis of the workflows and of the Python |
 | `freshness.yml` | twice a day (08:13 and 20:13 UTC), pushes to `main`, and pull requests that change the watchers | the watchers of the crons (`codeql.yml` and itself), the watcher of Dependabot, which fails when it has opened no pull request for fifteen days and a pin is behind, and the check that the pinned `shellcheck` and `actionlint` keep up with upstream |
+| `key-expiry.yml` | daily (09:37 UTC) and by hand | an issue when a committed public signing key expires within thirty days; it writes only from a run on the default branch |
 | `recover.yml` | by hand | the previous database group put back over a publication that left it half written, purged and read back (see above) |
 | `publication-notice.yml` | the end of a publication | an issue when it did not succeed and may have written, with the run and the date its artifacts expire |
 | `scheduled-retry.yml` | four times a day (`53 */4 * * *`), when a watched scheduled run (`codeql.yml`, `freshness.yml`, `publish.yml`) finishes, and by hand | starts the failed jobs of a failed scheduled run again, once; when the second attempt fails too, one issue per workflow says so. A failed publication is reported and never started again: its next scheduled run is the retry |

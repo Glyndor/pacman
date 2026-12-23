@@ -198,6 +198,11 @@ tests/monitoring/check-tool-versions.test.sh
 	scripts/monitoring/check-tool-versions.sh
 	.github/workflows/**
 
+tests/monitoring/key-expiry.test.sh
+	scripts/monitoring/key-expiry.sh
+	.github/workflows/key-expiry.yml
+	tests/monitoring/**
+
 tests/monitoring/retry-scheduled.test.sh
 	scripts/monitoring/retry-scheduled.sh
 	.github/workflows/scheduled-retry.yml

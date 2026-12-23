@@ -92,6 +92,17 @@ jobs:
       workflow: scheduled-retry.yml
       max-age-hours: 24
 
+  # key-expiry.yml checks the public signing key once a day, and a daily cron gets the three days of
+  # the rule above: two periods plus one.
+  freshness-key-expiry:
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/reusable-schedule-freshness.yml
+    with:
+      workflow: key-expiry.yml
+      max-age-days: 3
+
   # Dependabot is not a workflow: it is an integration with its own schedule, and a silent Dependabot emits nothing. The newest
   # pull request it opened is the last time it spoke, and when that is old and some pin of the workflows or of the requirements is
   # behind, the silence is the alert it never sent. Fifteen days, well above one missed run of a daily Dependabot: it opens a
