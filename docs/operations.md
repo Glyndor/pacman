@@ -108,6 +108,7 @@ packages its database names.
 | `freshness.yml` | twice a day (08:13 and 20:13 UTC), pushes to `main`, and pull requests that change the watchers | the watchers of the crons (`codeql.yml` and itself), the watcher of Dependabot, which fails when it has opened no pull request for fifteen days and a pin is behind, and the check that the pinned `shellcheck` and `actionlint` keep up with upstream |
 | `recover.yml` | by hand | the previous database group put back over a publication that left it half written, purged and read back (see above) |
 | `publication-notice.yml` | the end of a publication | an issue when it did not succeed and may have written, with the run and the date its artifacts expire |
+| `scheduled-retry.yml` | four times a day (`53 */4 * * *`), when a watched scheduled run (`codeql.yml`, `freshness.yml`, `publish.yml`) finishes, and by hand | starts the failed jobs of a failed scheduled run again, once; when the second attempt fails too, one issue per workflow says so. A failed publication is reported and never started again: its next scheduled run is the retry |
 | `verify-live.yml` | by hand | the published repository read from the public address and installed on the Arch the packages were built on (`pinned`) and on the Arch of today (`current`), and that no package of it is older than the one Arch carries (`distro-newer`) |
 | `rehearsal.yml` | by hand | the whole publication, twice, with a key and a release made for the run and nothing real in it; it reads no secret and never touches the bucket |
 

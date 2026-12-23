@@ -101,6 +101,14 @@ their own: `codeql.yml` (the analysis of the workflows and of the Python) and
 `freshness.yml` (the watchers). The list of every name the ruleset of `main`
 waits for is in `tests/ci/policy/workflows/required-check-names.test.sh`.
 
+The scheduled workflows are not checks of a pull request. `scheduled-retry.yml`
+starts a failed scheduled run of `codeql.yml`, `freshness.yml` or
+`publish.yml` again once, and opens an issue when the second attempt fails too.
+A publication is not started again: its first failure opens the issue, and its
+next scheduled run is the retry. A new scheduled workflow is added to the lists
+in `scheduled-retry.yml` (its name and its file) as well as to the freshness
+watchers.
+
 The ones that read a diff or a tree and finish in seconds run first: `dco`,
 `empty-diff`, `commit-identity`, `secret-scan`, `folder-limit`, `line-limit` and
 `workflow-lint`. The suite and the shell lint (`shell`) wait for all of them, so
