@@ -76,7 +76,7 @@ while IFS=$'\t' read -r served_name _rest; do
 	# The package that carries the key is added by the channel after the admission, never declared by a product: it is served
 	# every time and it is not leaving.
 	[ "$served_name" != glyndor-keyring ] || continue
-	if ! printf '%s\n' "$declared" | cut -f2 | grep -qxF -- "$served_name"; then
+	if ! grep -qxF -- "$served_name" < <(cut -f2 <<<"$declared"); then
 		echo "::notice::$served_name is served and no longer declared in $products: it leaves the repository and is retired by the state"
 	fi
 done < "$served"
@@ -90,7 +90,7 @@ for repo in "${repos[@]}"; do
 	esac
 	while IFS=$'\t' read -r owner package _; do
 		[ "$owner" = "$repo" ] || continue
-		if cut -f1 "$served" | grep -qxF -- "$package"; then
+		if grep -qxF -- "$package" < <(cut -f1 "$served"); then
 			echo "::error::$package is served and the latest release of Glyndor/$repo carries no package of it; refusing to drop it from the repository" >&2
 			exit 1
 		fi

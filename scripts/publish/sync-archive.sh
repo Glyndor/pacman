@@ -228,7 +228,7 @@ check_live() {
 # Immutable objects are written with a condition that they do not exist, when the CLI has one: a copy that appeared since
 # the head is read again and has to be the same bytes. A CLI without the condition is said aloud, and the head alone stands.
 cond=no
-if timeout 60 aws s3api put-object help 2>&1 < /dev/null | grep -q -e '--if-none-match'; then
+if grep -q -e '--if-none-match' < <(timeout 60 aws s3api put-object help 2>&1 < /dev/null); then
 	cond=yes
 else
 	echo "::notice::this AWS CLI has no --if-none-match: immutable objects are protected by the head before the write alone" >&2
@@ -401,7 +401,7 @@ if [ "$cleanup_only" = yes ]; then
 	kept=0 kept_bytes=0 unread=0 deleted=0 deleted_bytes=0 failed=0
 	while read -r file _delete_after expired; do
 		[ -n "$file" ] || continue
-		if printf '%s\n' "$current" | grep -qxF -- "$file"; then
+		if grep -qxF -- "$file" <<<"$current"; then
 			echo "::notice::retaining $file: the current database names it"; kept=$((kept + 1)); continue
 		fi
 		size=0 there=0
