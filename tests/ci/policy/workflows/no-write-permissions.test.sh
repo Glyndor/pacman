@@ -20,8 +20,11 @@
 # starts when the publication ends, checks nothing out and reads no secret, which
 # publication-recovery.test.sh holds. `scheduled-retry.yml` runs on main only, never on a pull
 # request, and holds `actions: write` to start a failed scheduled run again and `issues: write` to
-# say what failed, which is its one job. Any other write scope, or one of these anywhere
-# else, is a decision for a pull request that changes this test and says why.
+# say what failed, which is its one job. `key-expiry.yml` holds `issues: write` to say which public
+# key expires, and runs on the clock and by hand only, never on a pull request: its first step exits
+# before the script unless the run is on the default branch.
+# Any other write scope, or one of these anywhere else, is a decision for a pull request that
+# changes this test and says why.
 #
 # For the same reason nothing here cancels another run. A job that cancels the other
 # runs of a commit needs `actions: write`, and a list of the workflows it may cancel
@@ -66,7 +69,8 @@ import yaml
 
 # (workflow file, scope): the write scopes a workflow may grant to a job of its own.
 ALLOWED = {("codeql.yml", "security-events: write"), ("publication-notice.yml", "issues: write"),
-           ("scheduled-retry.yml", "actions: write"), ("scheduled-retry.yml", "issues: write")}
+           ("scheduled-retry.yml", "actions: write"), ("scheduled-retry.yml", "issues: write"),
+           ("key-expiry.yml", "issues: write")}
 
 
 def scopes(value):

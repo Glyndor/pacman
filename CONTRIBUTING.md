@@ -109,6 +109,11 @@ next scheduled run is the retry. A new scheduled workflow is added to the lists
 in `scheduled-retry.yml` (its name and its file) as well as to the freshness
 watchers.
 
+`key-expiry.yml` is a scheduled workflow that opens one issue when a committed public
+signing key expires within thirty days. It runs on the clock and by
+hand only, its first step stops anything that is not a run on the default branch, and
+its watcher is `freshness-key-expiry` in `freshness.yml`.
+
 The ones that read a diff or a tree and finish in seconds run first: `dco`,
 `empty-diff`, `commit-identity`, `secret-scan`, `folder-limit`, `line-limit` and
 `workflow-lint`. The suite and the shell lint (`shell`) wait for all of them, so

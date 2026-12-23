@@ -1,0 +1,66 @@
+name: Key expiry
+
+# Thirty days before a committed public signing key expires, one issue says so. Only the public key is
+# read. The job holds a write scope, so it runs on the clock and by hand and never on a pull request:
+# nothing that a pull request changes is run with that scope.
+on:
+  schedule:
+    - cron: "37 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One pass at a time, so two passes cannot write the same issue twice.
+  group: key-expiry
+  cancel-in-progress: false
+
+jobs:
+  key-expiry:
+    name: key expiry
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write # say what expires
+    steps:
+      # The guard comes first and reads only values GitHub already put in the event: a job-level
+      # condition is refused by the switch lint, because a skipped check reports Success. A run on any
+      # other event, or on a branch that is not the default one, ends the job here, before the script.
+      - name: Decide whether this run may write
+        id: guard
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          go=no
+          # An empty default branch or ref matches nothing, so it stops every event.
+          if [ -n "$DEFAULT_BRANCH" ] && [ "$REF" = "refs/heads/$DEFAULT_BRANCH" ]; then
+            case "$EVENT" in
+            schedule | workflow_dispatch) go=yes ;;
+            esac
+          fi
+          if [ "$go" = yes ]; then
+            echo "The keys are checked and an issue is written when one is about to expire."
+          else
+            echo "Nothing to do: this run is not a scheduled or manual run on the default branch."
+          fi
+          echo "go=$go" >>"$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Write an issue when the public key is about to expire
+        env:
+          GO: ${{ steps.guard.outputs.go }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$GO" != yes ]; then
+            exit 0
+          fi
+          bash ./scripts/monitoring/key-expiry.sh keyring/glyndor-pacman-key.asc
