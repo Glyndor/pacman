@@ -84,10 +84,11 @@ if "first_publication" not in on(pub)["workflow_dispatch"]["inputs"]:
     out.append("publish.yml has no input first_publication, which the guide names")
 
 # the triggers
-if list(on(pub)) != ["workflow_dispatch"]:
-    out.append(f"publish.yml runs on {list(on(pub))}, and the guide says that it runs by hand only")
-if "schedule" in on(pub):
-    out.append("publish.yml has a schedule, and the guide says that it has none yet")
+if sorted(on(pub)) != ["schedule", "workflow_dispatch"]:
+    out.append(f"publish.yml runs on {list(on(pub))}, and the guide says that it runs by hand and on its schedule")
+crons = [s["cron"] for s in on(pub).get("schedule", [])]
+if crons != ["47 6 * * *"] or "06:47 UTC" not in text:
+    out.append(f"publish.yml is scheduled at {crons}, and the guide says 06:47 UTC")
 for name in ("verify-live.yml", "rehearsal.yml"):
     if list(on(load(name))) != ["workflow_dispatch"]:
         out.append(f"{name} runs on {list(on(load(name)))}, and the guide says that it runs by hand")

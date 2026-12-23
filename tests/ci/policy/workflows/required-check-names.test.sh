@@ -58,12 +58,12 @@ workflow-lint / workflow-lint"
 # scanning), so a pull request that removes the workflow or one of its jobs would leave a check that no run ever produces, or one
 # that the ruleset stops waiting for. The publication and the verifications of the published repository are run by the schedule
 # and by hand, from main, and none of them is a check of a pull request: they were `no` until their workflows were in the
-# repository, and are `yes` now that they are. They run by hand only until the channel publishes for real: their cron is added in
-# the pull request of the first publication, which adds `schedule` to the events of the row and a watcher for each cron. Any other workflow runs on pull_request alone.
+# repository, and are `yes` now that they are. The publication adds its daily cron to the events of its row, and its watcher
+# (freshness-publish) to the row of freshness.yml. Any other workflow runs on pull_request alone.
 # The recovery of a publication runs by hand, and the notice of one that did not finish when a publication ends.
 NOT_PR="codeql.yml	pull_request push schedule	Analyze (actions)|Analyze (python)	yes
-freshness.yml	pull_request push schedule	freshness-codeql / schedule freshness|freshness-itself / schedule freshness|dependabot-freshness / dependabot freshness|pinned tool versions keep up with upstream	yes
-publish.yml	workflow_dispatch	admit|build|sign|publish|verify / served|verify / install	yes
+freshness.yml	pull_request push schedule	freshness-codeql / schedule freshness|freshness-itself / schedule freshness|freshness-publish / schedule freshness|dependabot-freshness / dependabot freshness|pinned tool versions keep up with upstream	yes
+publish.yml	schedule workflow_dispatch	admit|build|sign|publish|verify / served|verify / install	yes
 publication-notice.yml	workflow_run	notice	yes
 recover.yml	workflow_dispatch	recover	yes
 verify-live.yml	workflow_dispatch	pinned / served|pinned / install|current / served|current / install|distro-newer	yes
@@ -164,7 +164,7 @@ rm "$d/.github/workflows/codeql.yml"
 check "removing codeql.yml leaves both analysis names missing" "$(printf 'missing from the workflows: Analyze (actions)\nmissing from the workflows: Analyze (python)')" "$(offences "$d")"
 d="$(cp_repo no-freshness)"
 rm "$d/.github/workflows/freshness.yml"
-check "removing freshness.yml leaves the names of its four watchers missing" "$(printf 'missing from the workflows: dependabot-freshness / dependabot freshness\nmissing from the workflows: freshness-codeql / schedule freshness\nmissing from the workflows: freshness-itself / schedule freshness\nmissing from the workflows: pinned tool versions keep up with upstream')" "$(offences "$d")"
+check "removing freshness.yml leaves the names of its five watchers missing" "$(printf 'missing from the workflows: dependabot-freshness / dependabot freshness\nmissing from the workflows: freshness-codeql / schedule freshness\nmissing from the workflows: freshness-itself / schedule freshness\nmissing from the workflows: freshness-publish / schedule freshness\nmissing from the workflows: pinned tool versions keep up with upstream')" "$(offences "$d")"
 d="$(cp_repo one-analysis)"
 sed -i 's/^    name: Analyze (python)$/    name: Analyze (py)/' "$d/.github/workflows/codeql.yml"
 check "renaming one analysis job leaves its name missing, and the new one is not in the list" \
@@ -181,18 +181,18 @@ check "removing the job of the Python analysis leaves its name missing" "missing
 d="$(cp_repo no-publish)"
 rm "$d/.github/workflows/publish.yml"
 check "removing publish.yml leaves its six names missing" "6" "$(offences "$d" | grep -c '^missing from the workflows: ')"
-d="$(mk publish-ok publish.yml 'on: [workflow_dispatch]
+d="$(mk publish-ok publish.yml 'on: [schedule, workflow_dispatch]
 jobs:
   admit:
     runs-on: x
     steps: []')"
-check "publish.yml by hand alone is accepted" "" "$(offences "$d" | grep 'publish.yml' || true)"
-d="$(mk publish-cron publish.yml 'on: [schedule, workflow_dispatch]
+check "publish.yml on its daily schedule and by hand is accepted" "" "$(offences "$d" | grep 'publish.yml' || true)"
+d="$(mk publish-manual publish.yml 'on: [workflow_dispatch]
 jobs:
   admit:
     runs-on: x
     steps: []')"
-check "a cron on publish.yml is reported until its row of the table says so" "1" "$(offences "$d" | grep -c 'publish.yml: runs on schedule, workflow_dispatch')"
+check "publish.yml by hand alone is reported, since its row names the schedule" "1" "$(offences "$d" | grep -c 'publish.yml: runs on workflow_dispatch')"
 d="$(mk publish-push publish.yml 'on: [workflow_dispatch, push]
 jobs:
   admit:

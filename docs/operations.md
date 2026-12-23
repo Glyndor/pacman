@@ -1,11 +1,12 @@
 # How this repository publishes itself
 
 The repository is built and published by `.github/workflows/publish.yml`. It runs
-by hand (`workflow_dispatch`) from `main`; it has no `push` or `pull_request`
-trigger, because it asks whether the published repository should be rebuilt from
-what the products released, not whether code here changed. It has no `schedule`
-yet: the daily run is added by the pull request of the first publication, together
-with the watcher of that cron.
+every day at 06:47 UTC (`schedule`) and by hand (`workflow_dispatch`), from `main`;
+it has no `push` or `pull_request` trigger, because it asks whether the published
+repository should be rebuilt from what the products released, not whether code here
+changed. A scheduled run takes every input at its default. The watcher of the cron is
+the `freshness-publish` job of `freshness.yml`, which fails when the last run is more
+than three days old.
 
 The input `first_publication` is for an empty bucket only, and it is honoured
 only when every object answers 404 and no state is recorded. The input
