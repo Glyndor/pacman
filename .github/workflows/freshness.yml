@@ -54,6 +54,19 @@ jobs:
       workflow: codeql.yml
       max-age-days: 15
 
+  # publish.yml publishes the pacman repository every day at 06:47 UTC. Its cron is the only thing that brings a new state of the
+  # repository, and a dead cron costs no error: the repository keeps serving the last state it published, the packages stop moving,
+  # and pacman clients keep installing what they already have without a word. Three days, two periods plus one, the rule above for
+  # a daily cron.
+  freshness-publish:
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/reusable-schedule-freshness.yml
+    with:
+      workflow: publish.yml
+      max-age-days: 3
+
   # The watcher watches itself, and this is the last link: it has a cron, and nothing else watches whether that cron keeps firing.
   # Two days, because the cron runs twice a day and GitHub starts it hours late, which is ordinary. count-any-conclusion, because this
   # job watches the workflow it is part of: with the success-only query one stretch without a successful scheduled run would make it

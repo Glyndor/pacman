@@ -1,9 +1,9 @@
 name: Publish pacman repository
 
 # Builds the pacman repository from the latest release of each product, signs it and publishes it to
-# https://pacman.glyndor.net. On demand from main, and daily once the first publication is made (see the note on `on:`). It asks whether the published repository should be
-# rebuilt from what the products released, not whether code in this repository changed, so it has no push or
-# pull_request trigger.
+# https://pacman.glyndor.net. On demand from main, and every day at 06:47 UTC (see the note on `on:`). It asks whether the
+# published repository should be rebuilt from what the products released, not whether code in this repository changed,
+# so it has no push or pull_request trigger.
 #
 # FOUR JOBS, each with what it needs and nothing else:
 #
@@ -18,10 +18,11 @@ name: Publish pacman repository
 # step refuses any event or ref that is not a scheduled or manual run on exactly refs/heads/main. Everything runs on
 # the commit of the event.
 
-# There is no cron here yet, on purpose: until the channel publishes for real, a scheduled run would fail by itself every day (there
-# is nothing to admit, no bucket answers, nobody serves the repository) and leave `main` red for no reason. The cron is added
-# in the pull request of the first publication, together with its row in the table of required-check-names.test.sh and its
-# watcher.
+# The daily run at 06:47 UTC is a publication like a manual one, with every input at its default: a scheduled run never
+# passes `first_publication` or `expired_state`, and the steps that read them check the event first. The minute is not
+# on the hour and is apart from the apt (06:00) and rpm (06:30) schedules, so the three do not start together. A run
+# that the cron misses is not made up: the next one publishes what the products released by then. The watcher of this
+# cron is the `freshness-publish` job of freshness.yml, which allows three days, two periods plus one.
 on:
   workflow_dispatch:
     inputs:
@@ -33,6 +34,8 @@ on:
         description: "The served state has expired and this run replaces it: its '<sequence> <sha256 of the database>', from the log of the publication that signed it (docs/operations.md). Empty otherwise."
         type: string
         default: ""
+  schedule:
+    - cron: "47 6 * * *"
 
 permissions: {}
 
