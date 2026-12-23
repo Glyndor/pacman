@@ -6,7 +6,7 @@
 # trust the key locally, and run `pacman -Syu --needed <package> glyndor-keyring`, never `-Sy`. A script cut short by a dropped
 # connection must do nothing at all.
 #
-# Requires: gpg, python3, curl.
+# Requires: gpg, python3, curl, script and setsid (util-linux): the terminal cases need a real pseudo-terminal.
 set -euo pipefail
 export LC_ALL=C
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -22,6 +22,12 @@ mkdir -p "$WORK/site"
 cp "$HERE/keyring/glyndor-pacman-key.asc" "$WORK/site/glyndor-pacman-key.asc"
 python3 -I "$HERE/tests/fixtures/pacman/server.py" "$WORK/site" "$WORK/port" --named-clients &
 SERVER=$!
+SETSID="$(command -v setsid)"
+# a keyring with a secret key (what pacman-key --init leaves) and an empty one (never initialised)
+mkdir -m 700 "$WORK/kr-secret" "$WORK/kr-empty"
+gpg --homedir "$WORK/kr-secret" --batch --passphrase '' --quick-gen-key 'glyndor test <test@example.invalid>' ed25519 sign never > /dev/null 2>&1
+export FAKE_GPGDIR="$WORK/kr-secret"
+
 trap 'kill "$SERVER" 2> /dev/null || true; rm -rf "$WORK"' EXIT
 until [ -s "$WORK/port" ]; do sleep 0.1; done
 PORT="$(cat "$WORK/port")"
@@ -32,9 +38,16 @@ for tool in pacman pacman-key; do
 	cat > "$WORK/bin/$tool" <<'TOOL'
 #!/bin/sh
 printf '%s %s\n' "$(basename "$0")" "$*" >> "$TOOL_LOG"
+if [ -t 0 ]; then echo "$(basename "$0") reads a terminal" >> "$TOOL_LOG.stdin"; fi
 TOOL
 	chmod +x "$WORK/bin/$tool"
 done
+# pacman-conf answers GPGDir with the keyring the test has chosen (FAKE_GPGDIR)
+cat > "$WORK/bin/pacman-conf" <<'TOOL'
+#!/bin/sh
+[ "$1" = GPGDir ] && echo "$FAKE_GPGDIR/"
+TOOL
+chmod +x "$WORK/bin/pacman-conf"
 # shellcheck disable=SC2016 # the stand-ins read their own environment
 printf '#!/bin/sh\necho "${FAKE_UID:-0}"\n' > "$WORK/bin/id"
 # shellcheck disable=SC2016
@@ -49,8 +62,15 @@ printf '[options]\nHoldPkg = pacman glibc\n\n[core]\nInclude = /etc/pacman.d/mir
 run() { # [env assignments are inherited]: runs the installer on a fresh conf
 	cp "$CONF_TEMPLATE" "$WORK/pacman.conf"
 	rm -f "$WORK/pacman.conf.glyndor-backup"
-	: > "$TOOL_LOG"
-	PACMAN_CONF="$WORK/pacman.conf" sh "${SCRIPT:-$INSTALLER}"
+	: > "$TOOL_LOG"; rm -f "$TOOL_LOG.stdin"
+	PACMAN_CONF="$WORK/pacman.conf" "$SETSID" -w sh "${SCRIPT:-$INSTALLER}" < /dev/null
+}
+# the same, on a pseudo-terminal, which is what a person running the installer in a shell has
+run_tty() {
+	cp "$CONF_TEMPLATE" "$WORK/pacman.conf"
+	rm -f "$WORK/pacman.conf.glyndor-backup"
+	: > "$TOOL_LOG"; rm -f "$TOOL_LOG.stdin"
+	PACMAN_CONF="$WORK/pacman.conf" script -qec "cat '$INSTALLER' | sh" /dev/null < /dev/null > "$WORK/last.out" 2>&1
 }
 rc_of() { local rc=0; "$@" > "$WORK/last.out" 2>&1 || rc=$?; echo "$rc"; }
 says() { grep -c -F -- "$1" "$WORK/last.out" || true; }
@@ -69,10 +89,12 @@ Include = /etc/pacman.d/mirrorlist
 [extra]
 Include = /etc/pacman.d/mirrorlist" "$(cat "$WORK/pacman.conf")"
 check "the old file is kept beside it" "$(cat "$CONF_TEMPLATE")" "$(cat "$WORK/pacman.conf.glyndor-backup")"
-check "the key is added, then trusted locally by its fingerprint, then the package is installed with a system upgrade" \
+check "a keyring that is initialised is left alone, and the key is added, then trusted locally by its fingerprint, then the package is installed with a system upgrade" \
 	"pacman-key --add KEY
 pacman-key --lsign-key 4C48E135D4C0454F2399CB3A0707655C657AF921
-pacman -Syu --needed acme glyndor-keyring" "$(sed -E 's|^(pacman-key --add ).*|\1KEY|' "$TOOL_LOG")"
+pacman -Syu --needed acme glyndor-keyring --noconfirm" "$(sed -E 's|^(pacman-key --add ).*|\1KEY|' "$TOOL_LOG")"
+check "without a terminal, pacman is told not to ask" "1" "$(grep -c 'glyndor-keyring --noconfirm$' "$TOOL_LOG")"
+check "and the installer does not read the script for its answer" "" "$(cat "$TOOL_LOG.stdin" 2> /dev/null)"
 check "it never runs -Sy, which is a partial upgrade" "0" "$(grep -c -e ' -Sy ' -e ' -Sy$' "$TOOL_LOG" || true)"
 check "it says that a base other than the real one is in use" "1" "$(says 'using http://127.0.0.1')"
 check "the temporary folder is gone" "0" "$(find "$WORK/t" -mindepth 1 | wc -l)"
@@ -112,6 +134,21 @@ printf '[options]\n\n[glyndor]\nServer = https://elsewhere.invalid\n\n[core]\n' 
 check "a pacman.conf that already has [glyndor]" "0" "$(rc_of run)"
 check "is left as it is" "$(cat "$CONF_TEMPLATE")" "$(cat "$WORK/pacman.conf")"
 check "and the package is still installed" "1" "$(grep -c "pacman -Syu --needed acme glyndor-keyring" "$TOOL_LOG" || true)"
+
+echo "-- the keyring of a system that was never initialised"
+check "a keyring with no secret key is initialised, then populated, before the key is added" "0" "$(FAKE_GPGDIR="$WORK/kr-empty" rc_of run)"
+check "the order of the pacman-key calls" "pacman-key --init
+pacman-key --populate
+pacman-key --add KEY
+pacman-key --lsign-key 4C48E135D4C0454F2399CB3A0707655C657AF921" "$(sed -E 's|^(pacman-key --add ).*|\1KEY|' "$TOOL_LOG" | grep '^pacman-key')"
+check "and it says so, on the output" "1" "$(says 'has no secret key; initialising it')"
+check "the keyring with a secret key runs neither" "0" "$(FAKE_GPGDIR="$WORK/kr-secret" rc_of run > /dev/null; grep -c -e 'pacman-key --init' -e 'pacman-key --populate' "$TOOL_LOG" || true)"
+check "and says nothing about initialising" "0" "$(says 'initialising')"
+
+echo "-- the question of pacman -Syu, on a terminal and without one"
+check "with a terminal, pacman is given the terminal to ask on" "pacman reads a terminal" "$(run_tty >/dev/null; cat "$TOOL_LOG.stdin" 2>/dev/null || true)"
+check "and the package is installed without --noconfirm" "1" "$(grep -c 'pacman -Syu --needed acme glyndor-keyring$' "$TOOL_LOG" || true)"
+check "and the run goes on to the end" "0" "$(run_tty; echo $?)"
 
 echo "-- the fingerprint can be another one, and says so"
 { cat "$WORK/other/pub.asc"; } > "$WORK/site/glyndor-pacman-key.asc"

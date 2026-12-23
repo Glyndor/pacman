@@ -51,7 +51,7 @@ fi
 
 [ "$(id -u)" -eq 0 ] || die "run it as root, for example: curl -fsSL --user-agent glyndor-pacman $BASE/install/@PRODUCT@ | sudo sh"
 fetcher=curl
-for tool in pacman pacman-key gpg "$fetcher" awk grep; do
+for tool in pacman pacman-conf pacman-key gpg "$fetcher" awk grep; do
 	command -v "$tool" > /dev/null 2>&1 || die "$tool is not installed; this is for Arch Linux and what derives from it"
 done
 [ "$(uname -m)" = x86_64 ] || die "the repository carries x86_64 packages only; Arch Linux has no official aarch64 port"
@@ -88,8 +88,22 @@ else
 	printf 'glyndor: added [glyndor] to %s (a copy of the old file is %s.glyndor-backup)\n' "$CONF" "$CONF"
 fi
 
+# A keyring that was never initialised has no secret key, and pacman-key --lsign-key cannot sign without one. An
+# initialised keyring is left alone: --init would replace its master key.
+if ! gpg --homedir "$(pacman-conf GPGDir)" --list-secret-keys --with-colons 2> /dev/null | grep -q '^sec:'; then
+	printf 'glyndor: the pacman keyring has no secret key; initialising it\n'
+	pacman-key --init > /dev/null
+	pacman-key --populate > /dev/null
+fi
 pacman-key --add "$work/key.asc" > /dev/null
 pacman-key --lsign-key "$FPR" > /dev/null
-pacman -Syu --needed @PRODUCT@ glyndor-keyring
+# Run as `curl | sudo sh`, this shell reads the script from the pipe, so pacman's question would read the end of the
+# script and be answered no. The question goes to the terminal when there is one; without a terminal, pacman is told
+# not to ask.
+if (exec < /dev/tty) 2> /dev/null; then
+	pacman -Syu --needed @PRODUCT@ glyndor-keyring < /dev/tty
+else
+	pacman -Syu --needed @PRODUCT@ glyndor-keyring --noconfirm
+fi
 }
 { install_main; }
