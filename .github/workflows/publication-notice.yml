@@ -40,7 +40,7 @@ jobs:
           fi
           title="Publication run $RUN_ID did not finish ($CONCLUSION)"
           open="$(gh issue list -R "$REPO" --state open --author app/github-actions --limit 100 --json title --jq '.[].title')"
-          if printf '%s\n' "$open" | grep -qxF -- "$title"; then
+          if grep -qxF -- "$title" <<<"$open"; then
             echo "this was already reported"
             exit 0
           fi
