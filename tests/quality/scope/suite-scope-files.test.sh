@@ -73,6 +73,10 @@ def git(*args, check=True, **kw):
 tracked = subprocess.run(["git", "-C", here, "ls-files", "-z"], check=True,
                          stdout=subprocess.PIPE).stdout.decode().split("\0")
 tracked = [f for f in tracked if f]
+# The parts of suite-scope.d/ are part of MAP below, not files of the tree: whether they are in the index
+# must not change the fixture, so they are left out of it in both cases.
+PARTS = "scripts/quality/scope/suite-scope.d/"
+tracked = [f for f in tracked if not f.startswith(PARTS)]
 suites = [f for f in tracked if f.startswith("tests/") and f.endswith(".test.sh")]
 suites = [s for s in suites if s != "tests/ci/suites/check-suite-completeness.test.sh"]
 subprocess.run(["rm", "-rf", repo], check=True)
@@ -182,7 +186,22 @@ print("\n".join(problems))
 PY
 }
 
-MAP="$HERE/scripts/quality/scope/suite-scope.txt"
+# The map as the resolver reads it: the main map, then each fragment of its folder in byte order.
+MAP="$WORK/scope-map.txt"
+python3 -I - "$HERE" "$MAP" <<'PYMAP'
+import os, sys
+root, out = sys.argv[1], sys.argv[2]
+parts = [os.path.join(root, "scripts/quality/scope/suite-scope.txt")]
+folder = os.path.join(root, "scripts/quality/scope/suite-scope.d")
+names = sorted((n for n in (os.listdir(folder) if os.path.isdir(folder) else [])
+                 if n.endswith(".txt") and os.path.isfile(os.path.join(folder, n))
+                 and not os.path.islink(os.path.join(folder, n))), key=os.fsencode)
+parts += [os.path.join(folder, n) for n in names]
+with open(out, "w", encoding="utf-8") as f:
+    for part in parts:
+        f.write(open(part, encoding="utf-8").read())
+        f.write("\n")
+PYMAP
 check "every tracked file is either inert, as listed here, or keeps the suite that reads it" "" "$(offences "$MAP")"
 
 # Plant one dropped pattern at a time. A pattern is dropped from the entry of one suite and

@@ -81,9 +81,9 @@ included.
 delete or invert the control it covers, run it, and confirm it goes red for the
 reason it names. Assert which failure fired, never that some failure did.
 
-**A new suite needs an entry in `scripts/quality/scope/suite-scope.txt`**, the map
+**A new suite needs an entry in `scripts/quality/scope/suite-scope.txt`, or in a `.txt` file of `scripts/quality/scope/suite-scope.d/`**, the map
 of paths whose change can alter its verdict, and one in
-`scripts/quality/scope/suite-dependencies.txt` for the packages it needs. A suite
+`scripts/quality/scope/suite-dependencies.txt` for the packages it needs. A suite listed in two of them is refused. A suite
 with no entry always runs, and installs the full package list: that is safe, and it
 is why the files may lag, but a new suite should get an entry in both. The map has
 its own test.

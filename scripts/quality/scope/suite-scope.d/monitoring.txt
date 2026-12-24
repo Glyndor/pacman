@@ -1,0 +1,20 @@
+# Continues scripts/quality/scope/suite-scope.txt: read after it, in byte order of the name; see its header.
+
+# --- the monitoring gates ---------------------------------------------------
+
+# The tool-version watcher reads the pins from the two reusables that carry
+# them, and every workflow for a caller that would override them.
+
+tests/monitoring/check-tool-versions.test.sh
+	scripts/monitoring/check-tool-versions.sh
+	.github/workflows/**
+
+tests/monitoring/key-expiry.test.sh
+	scripts/monitoring/key-expiry.sh
+	.github/workflows/key-expiry.yml
+	tests/monitoring/**
+
+tests/monitoring/retry-scheduled.test.sh
+	scripts/monitoring/retry-scheduled.sh
+	.github/workflows/scheduled-retry.yml
+	tests/monitoring/**
