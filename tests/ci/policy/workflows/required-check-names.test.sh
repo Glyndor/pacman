@@ -69,7 +69,8 @@ recover.yml	workflow_dispatch	recover	yes
 verify-live.yml	workflow_dispatch	pinned / served|pinned / install|current / served|current / install|distro-newer	yes
 rehearsal.yml	workflow_dispatch	rehearsal	yes
 scheduled-retry.yml	schedule workflow_dispatch workflow_run	retry	yes
-key-expiry.yml	schedule workflow_dispatch	key expiry	yes"
+key-expiry.yml	schedule workflow_dispatch	key expiry	yes
+dependabot-merge.yml	workflow_dispatch	merge	yes"
 NOT_PR_NAMES="$(printf '%s\n' "$NOT_PR" | cut -f3 | tr '|' '\n')"
 NOT_PR_REQUIRED="$(printf '%s\n' "$NOT_PR" | awk -F'\t' '$4 == "yes" { print $3 }' | tr '|' '\n')"
 

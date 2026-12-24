@@ -112,6 +112,7 @@ packages its database names.
 | `scheduled-retry.yml` | four times a day (`53 */4 * * *`), when a watched scheduled run (`codeql.yml`, `freshness.yml`, `publish.yml`) finishes, and by hand | starts the failed jobs of a failed scheduled run again, once; when the second attempt fails too, one issue per workflow says so. A failed publication is reported and never started again: its next scheduled run is the retry |
 | `verify-live.yml` | by hand | the published repository read from the public address and installed on the Arch the packages were built on (`pinned`) and on the Arch of today (`current`), and that no package of it is older than the one Arch carries (`distro-newer`) |
 | `rehearsal.yml` | by hand | the whole publication, twice, with a key and a release made for the run and nothing real in it; it reads no secret and never touches the bucket |
+| `dependabot-merge.yml` | by hand, until its schedule is on | merges one open Dependabot pull request that raises only patch or minor versions, with every check green, seven days after this repository first saw what it proposes (the mark is a comment of the job on that pull request: editing or deleting it, or a change in what it proposes, starts the seven days again). A major version, what cannot be read as patch or minor, a removed or renamed file and a change under `scripts/admit/` wait for a person, and what cannot merge is written in one issue |
 
 `verify-live.yml` and `rehearsal.yml` have no cron yet, for the same reason as
 `publish.yml`.
