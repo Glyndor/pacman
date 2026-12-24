@@ -50,7 +50,8 @@ jobs:
           set -euo pipefail
           bash scripts/metadata/read-served.sh --url "$ARCHIVE_URL" --out "$RUNNER_TEMP/served"
           # podman when the repository serves it (it is the case that replaces packages of the distribution), else the first package.
-          name="$(cut -f1 "$RUNNER_TEMP/served/served.tsv" | grep -x podman || cut -f1 "$RUNNER_TEMP/served/served.tsv" | head -n 1)"
+          served_names="$(cut -f1 "$RUNNER_TEMP/served/served.tsv")"
+          name="$(grep -x podman <<<"$served_names" || head -n 1 <<<"$served_names")"
           version="$(awk -F'\t' -v n="$name" '$1 == n { print $2 }' "$RUNNER_TEMP/served/served.tsv")"
           args=()
           [ "$name" != podman ] || args+=(--distro podman --run 'podman --version')
