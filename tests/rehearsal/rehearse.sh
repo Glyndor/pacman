@@ -85,7 +85,7 @@ round() {
 	bash "$HERE/scripts/keyring/make-keyring.sh" --admitted "$dir/admitted" --manifest "$dir/admitted/manifest.tsv" --pkginfo "$dir/admitted/pkginfo.json" --epoch 1700000000
 	# build
 	mkdir -p "$dir/build"
-	cp -r "$dir/admitted" "$dir/build/admitted"
+	cp -R "$dir/admitted" "$dir/build/admitted"
 	cp "$dir/admitted/manifest.tsv" "$dir/build/manifest.tsv"
 	cp "$dir/served/served.tsv" "$dir/build/served.tsv"
 	cp "$HERE/scripts/assemble/floor.txt" "$dir/build/floor.txt"
@@ -122,7 +122,7 @@ check "the keyring package is in the repository, with the same bytes in both rou
 check "the second publication is sequence 2" "2" "$(python3 -I "$HERE/scripts/metadata/dbtool.py" state-get "$WORK/site/arch/x86_64/glyndor.state" sequence)"
 check "the first version of alpha is retired by the second" "alpha-1.0.0-1-x86_64.pkg.tar.zst" "$(python3 -I "$HERE/scripts/metadata/dbtool.py" state-get "$WORK/site/arch/x86_64/glyndor.state" retired | cut -d' ' -f1)"
 mkdir -p "$out"
-cp -r "$WORK/site" "$out/tree"
+cp -R "$WORK/site" "$out/tree"
 rm -rf "$out/tree/.meta"
 cp "$WORK/aws.log" "$out/aws.log"
 finish

@@ -48,7 +48,7 @@ check "a client with no name is refused" "403" "$(curl --silent --output /dev/nu
 rc_of() { local rc=0; "$@" > "$WORK/last.out" 2>&1 || rc=$?; echo "$rc"; }
 # says <words>: 1 when the output holds them (the run repeats a message once for each attempt)
 says() { if grep -q -F -- "$1" "$WORK/last.out"; then echo 1; else echo 0; fi; }
-serve() { rm -rf "$WORK/site"/* "$WORK/state"/*; mkdir -p "$WORK/state"; cp -r "$WORK/tree/." "$WORK/site/"; }
+serve() { rm -rf "$WORK/site"/* "$WORK/state"/*; mkdir -p "$WORK/state"; cp -R "$WORK/tree/." "$WORK/site/"; }
 verify() { bash "$SCRIPT" --url "$URL" --tree "$WORK/tree" --public-key "${PUB:-$WORK/key/pub.asc}" --now "${AT:-$NOW}" --attempts "${ATTEMPTS:-2}" --delay 0 "$@"; }
 
 serve

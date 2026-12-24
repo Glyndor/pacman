@@ -151,7 +151,7 @@ bad_tree() { # <description> <message>  with $WORK/bad made from $T by the calle
 at_v1
 cut_after "$V1PREV" "$T1" glyndor.db
 : > "$FAKE_LOG"
-copy_tree() { rm -rf "$WORK/bad"; cp -r "$T" "$WORK/bad"; BAD="$WORK/bad/arch/x86_64"; }
+copy_tree() { rm -rf "$WORK/bad"; cp -R "$T" "$WORK/bad"; BAD="$WORK/bad/arch/x86_64"; }
 copy_tree; printf x >> "$BAD/glyndor.db.tar.zst"
 bad_tree "a database of the tree that was changed" "glyndor.db.tar.zst of the tree does not verify"
 copy_tree; rm "$BAD/glyndor.state.sig"
