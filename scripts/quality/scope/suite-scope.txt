@@ -50,6 +50,12 @@
 # one. When you add an entry, measure it the way this one was measured: run the
 # suite under strace and record the files it opens.
 #
+# The map continues in suite-scope.d/: every .txt file there is read after this one, in byte order
+# of its name. It exists because this file reached the 500-line limit of the line-limit check.
+# Anything in that folder that is not a regular .txt file (a subdirectory, a symbolic link, a file of
+# another name), and any part that is not UTF-8 or has a suite with no pattern, makes the whole map
+# unusable, so every suite runs.
+#
 # ---------------------------------------------------------------------------
 
 tests/admit/admit-all.test.sh
@@ -191,23 +197,6 @@ tests/metadata/check-state-floor.test.sh
 	tests/metadata/**
 	tests/fixtures/pacman/**
 
-# The tool-version watcher reads the pins from the two reusables that carry
-# them, and every workflow for a caller that would override them.
-
-tests/monitoring/check-tool-versions.test.sh
-	scripts/monitoring/check-tool-versions.sh
-	.github/workflows/**
-
-tests/monitoring/key-expiry.test.sh
-	scripts/monitoring/key-expiry.sh
-	.github/workflows/key-expiry.yml
-	tests/monitoring/**
-
-tests/monitoring/retry-scheduled.test.sh
-	scripts/monitoring/retry-scheduled.sh
-	.github/workflows/scheduled-retry.yml
-	tests/monitoring/**
-
 tests/pages/build-index-page.test.sh
 	scripts/pages/**
 	scripts/metadata/**
@@ -269,11 +258,6 @@ tests/publish/check-recovery-run.test.sh
 	tests/publish/**
 	tests/fixtures/pacman/**
 
-tests/ci/policy/workflows/publication-recovery.test.sh
-	.github/workflows/**
-	tests/ci/policy/**
-	tests/fixtures/pacman/**
-
 tests/publish/verify-published.test.sh
 	scripts/publish/**
 	scripts/metadata/**
@@ -328,111 +312,6 @@ tests/ci/docs/documented-test-command.test.sh
 	CONTRIBUTING.md
 	tests/ci/docs/**
 	tests/ci/suites/check-suite-completeness*.test.sh
-
-tests/ci/policy/rules/cancel-policy.test.sh
-	.github/workflows/**
-	tests/ci/policy/rules/**
-
-tests/ci/policy/rules/jobs-are-bounded.test.sh
-	.github/workflows/**
-	tests/ci/policy/rules/**
-
-tests/ci/policy/rules/locale-pinned.test.sh
-	.github/workflows/**
-	scripts/**
-	tests/ci/policy/rules/**
-
-tests/ci/policy/rules/network-calls-are-bounded.test.sh
-	scripts/**
-	tests/ci/policy/rules/**
-
-tests/ci/policy/rules/workflow-network-calls-are-bounded.test.sh
-	.github/workflows/**
-	tests/ci/policy/rules/**
-
-tests/ci/policy/workflows/commit-hygiene-base-rule.test.sh
-	.github/workflows/tests.yml
-	scripts/quality/hygiene/**
-	tests/fixtures/ci/**
-	tests/ci/policy/workflows/**
-
-tests/ci/policy/workflows/required-check-names.test.sh
-	.github/workflows/**
-	tests/fixtures/ci/**
-	tests/ci/policy/workflows/**
-
-tests/ci/policy/workflows/workflow-files.test.sh
-	.github/**
-	**/action.yml
-	**/action.yaml
-	tests/fixtures/ci/**
-	tests/ci/policy/workflows/**
-
-tests/ci/policy/workflows/dependabot-config.test.sh
-	.github/dependabot.yml
-	.github/workflows/**
-	**/requirements*.txt
-	**/pyproject.toml
-	**/Pipfile
-	**/package.json
-	**/Cargo.toml
-	**/go.mod
-	**/Dockerfile*
-	**/Containerfile*
-	tests/ci/policy/workflows/**
-
-tests/ci/policy/workflows/gate-job.test.sh
-	.github/workflows/tests.yml
-	tests/fixtures/ci/**
-	tests/ci/policy/workflows/**
-
-tests/ci/policy/workflows/no-write-permissions.test.sh
-	.github/workflows/**
-	tests/ci/policy/workflows/**
-
-tests/ci/policy/workflows/scheduled-workflows-are-watched.test.sh
-	.github/workflows/**
-	tests/ci/policy/workflows/**
-
-tests/ci/policy/workflows/secret-jobs-are-guarded.test.sh
-	.github/workflows/**
-	tests/ci/policy/workflows/**
-	tests/fixtures/ci/**
-
-tests/ci/policy/workflows/secret-jobs-forms.test.sh
-	.github/workflows/**
-	tests/ci/policy/workflows/**
-	tests/fixtures/ci/**
-
-tests/ci/policy/workflows/secret-jobs-guard.test.sh
-	.github/workflows/**
-	tests/ci/policy/workflows/**
-	tests/fixtures/ci/**
-
-tests/ci/policy/workflows/secret-jobs-if-and-uses.test.sh
-	.github/workflows/**
-	tests/ci/policy/workflows/**
-	tests/fixtures/ci/**
-
-tests/ci/policy/workflows/publish-rerun-guard.test.sh
-	.github/workflows/**
-	tests/ci/policy/workflows/**
-
-tests/ci/policy/workflows/every-reusable-has-a-caller.test.sh
-	.github/workflows/**
-	tests/ci/policy/workflows/**
-
-tests/ci/policy/workflows/reusable-caller-permissions.test.sh
-	.github/workflows/**
-	tests/ci/policy/workflows/**
-
-tests/ci/policy/workflows/persist-credentials.test.sh
-	.github/workflows/**
-	tests/ci/policy/workflows/**
-
-tests/ci/policy/workflows/pull-request-runs-are-superseded.test.sh
-	.github/workflows/**
-	tests/ci/policy/workflows/**
 
 tests/ci/reusable/reusable-dco.test.sh
 	.github/workflows/reusable-dco.yml
