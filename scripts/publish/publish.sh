@@ -56,8 +56,8 @@ if [ -n "$(find "$pages" -mindepth 1 ! -type f ! -type d)" ] || [ -n "$(find "$p
 fi
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
-cp -r --no-dereference "$tree/arch" "$stage/arch"
-cp -r --no-dereference "$pages/." "$stage/"
+cp -R --no-dereference "$tree/arch" "$stage/arch"
+cp -R --no-dereference "$pages/." "$stage/"
 purge=(bash "$HERE/scripts/publish/purge-cache.sh" --url "$url" --tree "$stage")
 [ -z "$extra" ] || purge+=(--extra "$extra")
 

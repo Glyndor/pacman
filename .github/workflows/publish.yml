@@ -166,7 +166,7 @@ jobs:
           set -euo pipefail
           work="$RUNNER_TEMP/build"
           mkdir -p "$work"
-          cp -r "$RUNNER_TEMP/in/admitted" "$work/admitted"
+          cp -R "$RUNNER_TEMP/in/admitted" "$work/admitted"
           cp "$RUNNER_TEMP/in/admitted/manifest.tsv" "$work/manifest.tsv"
           cp "$RUNNER_TEMP/in/served/served.tsv" "$work/served.tsv"
           cp scripts/assemble/floor.txt "$work/floor.txt"

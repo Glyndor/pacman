@@ -133,7 +133,7 @@ mk() { # <name> <relative workflow file> <text>
 # A copy of this repository's workflows to plant changes in.
 cp_repo() { # <name>
 	mkdir -p "$WORK/$1/.github"
-	cp -r "$HERE/.github/workflows" "$WORK/$1/.github/workflows"
+	cp -R "$HERE/.github/workflows" "$WORK/$1/.github/workflows"
 	echo "$WORK/$1"
 }
 

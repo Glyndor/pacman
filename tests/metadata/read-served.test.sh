@@ -30,7 +30,7 @@ publish() {
 	GLYNDOR_PACMAN_GPG_PRIVATE_KEY="$(cat "${2:-$WORK/key}/secret.asc")" bash "$HERE/scripts/sign/sign-tree.sh" --tree "$WORK/tree" \
 		--manifest "$WORK/tree.manifest" --pkginfo "$WORK/tree.pkginfo.json" --served "$WORK/first" --public-key "${2:-$WORK/key}/pub.asc" --fingerprint "$(cat "${2:-$WORK/key}/fpr")" \
 		--now "$NOW" > /dev/null
-	rm -rf "$1"; mkdir -p "$1"; cp -r "$WORK/tree/arch" "$1/"; rm -rf "$WORK/tree" "$WORK/tree.manifest" "$WORK/tree.pkginfo.json"
+	rm -rf "$1"; mkdir -p "$1"; cp -R "$WORK/tree/arch" "$1/"; rm -rf "$WORK/tree" "$WORK/tree.manifest" "$WORK/tree.pkginfo.json"
 }
 mkdir -p "$WORK/site"
 python3 -I "$FIXTURES/server.py" "$WORK/site" "$WORK/port" --named-clients &
@@ -65,36 +65,36 @@ check "and it still reads what is served" "2" "$(wc -l < "$WORK/out/served.tsv" 
 
 echo "-- what a hostile or broken server serves"
 D="$WORK/site/arch/x86_64"
-cp -r "$WORK/site" "$WORK/site-good"
+cp -R "$WORK/site" "$WORK/site-good"
 for f in glyndor.db.tar.zst glyndor.db.tar.zst.sig glyndor.db glyndor.db.sig glyndor.state glyndor.state.sig; do
-	rm -rf "$WORK/site"; cp -r "$WORK/site-good" "$WORK/site"
+	rm -rf "$WORK/site"; cp -R "$WORK/site-good" "$WORK/site"
 printf 'another database' > "$D/glyndor.db"
 check "a glyndor.db that is not the .tar.zst whose signature verifies is refused (pacman reads glyndor.db)" "1" "$(rc_of read_it)"
 check "and says so" "1" "$(says 'glyndor.db is not the file glyndor.db.tar.zst')"
-rm -rf "$WORK/site"; cp -r "$WORK/site-good" "$WORK/site"
+rm -rf "$WORK/site"; cp -R "$WORK/site-good" "$WORK/site"
 printf 'another signature' > "$D/glyndor.db.sig"
 check "a glyndor.db.sig that is not the signature that verifies is refused" "1" "$(rc_of read_it)"
 check "and says so" "1" "$(says 'glyndor.db.sig is not the signature')"
-rm -rf "$WORK/site"; cp -r "$WORK/site-good" "$WORK/site"
+rm -rf "$WORK/site"; cp -R "$WORK/site-good" "$WORK/site"
 	rm "$D/$f"
 	check "$f missing while the rest is served" "1" "$(rc_of read_it)"
 	check "and says what is missing" "1" "$(says "$f answered 404")"
 done
-rm -rf "$WORK/site"; cp -r "$WORK/site-good" "$WORK/site"
+rm -rf "$WORK/site"; cp -R "$WORK/site-good" "$WORK/site"
 printf x >> "$D/glyndor.db.tar.zst"
 check "a database changed after it was signed" "1" "$(rc_of read_it)"
 check "and says that the signature does not verify" "1" "$(says 'does not verify')"
-rm -rf "$WORK/site"; cp -r "$WORK/site-good" "$WORK/site"; printf x >> "$D/glyndor.state"
+rm -rf "$WORK/site"; cp -R "$WORK/site-good" "$WORK/site"; printf x >> "$D/glyndor.state"
 check "a state changed after it was signed" "1" "$(rc_of read_it)"
-rm -rf "$WORK/site"; cp -r "$WORK/site-good" "$WORK/site"
+rm -rf "$WORK/site"; cp -R "$WORK/site-good" "$WORK/site"
 check "a repository signed by another key" "1" "$(PUB="$WORK/other/pub.asc" rc_of read_it)"
 publish "$WORK/site" "$WORK/other"
 check "a repository whose own key is another one is refused with the key of this repository" "1" "$(rc_of read_it)"
-rm -rf "$WORK/site"; cp -r "$WORK/site-good" "$WORK/site"
+rm -rf "$WORK/site"; cp -R "$WORK/site-good" "$WORK/site"
 check "a state that has expired" "1" "$(AT=2026-12-08T00:00:00Z rc_of read_it)"
 check "and says so" "1" "$(says 'the state expired at')"
 check "a state from the future" "1" "$(AT=2026-11-22T00:00:00Z rc_of read_it)"
-rm -rf "$WORK/site"; cp -r "$WORK/site-good" "$WORK/site"
+rm -rf "$WORK/site"; cp -R "$WORK/site-good" "$WORK/site"
 cp "$D/glyndor.state" "$WORK/state-keep"; cp "$D/glyndor.state.sig" "$WORK/state-sig-keep"
 publish "$WORK/site-other"
 python3 -I "$FIXTURES/mkpkg.py" "$WORK/pk/zed-1.0.0-1-any.pkg.tar.zst" zed 1.0.0-1 any
@@ -103,7 +103,7 @@ cp "$WORK/site-new/arch/x86_64/glyndor.state" "$D/glyndor.state"; cp "$WORK/site
 check "a good state of another database laid over this one" "1" "$(rc_of read_it)"
 check "and says that it is about another database" "1" "$(says 'another database')"
 rm -f "$WORK/pk/zed-1.0.0-1-any.pkg.tar.zst"
-rm -rf "$WORK/site"; cp -r "$WORK/site-good" "$WORK/site"
+rm -rf "$WORK/site"; cp -R "$WORK/site-good" "$WORK/site"
 
 echo "-- the recorded state, which the bucket cannot change"
 # Three publications one after another, each kept whole: what a bucket writer could serve again.
@@ -119,7 +119,7 @@ pub_n() { # <n> <served dir> <now> <extra package version>
 	python3 -I "$HERE/scripts/metadata/dbtool.py" entries "$WORK/s$1/glyndor.db.tar.zst" | awk -F'\t' '{ print $1 "\t" $2 "\t" $5 "\t" $3 }' > "$WORK/s$1/served.tsv"
 	rm -f "$WORK/chain-pk"/zed-*
 }
-serve() { rm -rf "$WORK/site"; mkdir -p "$WORK/site"; cp -r "$WORK/c$1/arch" "$WORK/site/"; }
+serve() { rm -rf "$WORK/site"; mkdir -p "$WORK/site"; cp -R "$WORK/c$1/arch" "$WORK/site/"; }
 record() { printf '# recorded\n%s %s\n' "$1" "$(sha256sum "$WORK/c$2/arch/x86_64/glyndor.db.tar.zst" | cut -d' ' -f1)" > "$WORK/floor"; }
 mkdir -p "$WORK/chain-pk"; cp "$WORK/pk/acme-1.2.3-1-x86_64.pkg.tar.zst" "$WORK/chain-pk/"
 pub_n 1 "$WORK/first" "$NOW" 1.0.0
@@ -178,7 +178,7 @@ unset FLOOR
 # shellcheck disable=SC2016 # the line of the script is looked for as text
 check "the record read when none is given is the one of the repository" "1" \
 	"$(grep -c '^floor="$HERE/scripts/metadata/state-floor.txt"$' "$SCRIPT")"
-rm -rf "$WORK/site"; cp -r "$WORK/site-good" "$WORK/site"
+rm -rf "$WORK/site"; cp -R "$WORK/site-good" "$WORK/site"
 
 echo "-- the address and the options"
 check "an address that is not https and not the loopback" "2" "$(rc_of bash "$SCRIPT" --url http://example.org --out "$WORK/o1")"

@@ -30,7 +30,7 @@ URL="http://127.0.0.1:$(cat "$WORK/port")"
 check "a client with no name is refused" "403" "$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 5 "$URL/")"
 rc_of() { local rc=0; "$@" > "$WORK/last.out" 2>&1 || rc=$?; echo "$rc"; }
 says() { if grep -q -F -- "$1" "$WORK/last.out"; then echo 1; else echo 0; fi; }
-serve() { rm -rf "$WORK/site"/* "$WORK/out"; cp -r "$WORK/tree/." "$WORK/site/"; }
+serve() { rm -rf "$WORK/site"/* "$WORK/out"; cp -R "$WORK/tree/." "$WORK/site/"; }
 D="$WORK/site/arch/x86_64"
 echo none > "$WORK/floor-none"
 check_it() { bash "$SCRIPT" --url "$URL" --key "${KEY:-$WORK/key/pub.asc}" --floor "${FLOOR:-$WORK/floor-none}" --now "${AT:-$NOW}" --out "$WORK/out" "$@"; }

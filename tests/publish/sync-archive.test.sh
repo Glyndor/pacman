@@ -96,7 +96,7 @@ put arch/x86_64/glyndor.state.sig" "$(tail -6 "$FAKE_LOG")"
 check "each object keeps the sha256 of what was written" "$(sha256sum "$D/acme-1.2.2-1-x86_64.pkg.tar.zst" | cut -d' ' -f1)" "$(cat "$FAKE_BUCKET/.meta/arch_x86_64_acme-1.2.2-1-x86_64.pkg.tar.zst")"
 
 echo "-- the second publication"
-cp -r "$FAKE_BUCKET" "$WORK/bucket-v1"; : > "$FAKE_LOG"
+cp -R "$FAKE_BUCKET" "$WORK/bucket-v1"; : > "$FAKE_LOG"
 V1PREV="$PREV"
 signed "$WORK/pk2" "$V1PREV" "$T1"
 check "a new version is uploaded over the first" "0" "$(rc_of sync "$V1PREV" "$T1")"
@@ -105,7 +105,7 @@ check "the new one is" "2" "$(grep -c 'acme-1.2.3-1-x86_64.pkg.tar.zst' "$FAKE_L
 check "the replaced package stays in the bucket while a signed database may still name it" "yes" "$([ -f "$FAKE_BUCKET/arch/x86_64/acme-1.2.2-1-x86_64.pkg.tar.zst" ] && echo yes || echo no)"
 check "and nothing is deleted" "0" "$(grep -c '^delete' "$FAKE_LOG" || true)"
 V2PREV="$PREV"
-cp -r "$FAKE_BUCKET" "$WORK/bucket-v2"
+cp -R "$FAKE_BUCKET" "$WORK/bucket-v2"
 # The tree's generated time decides retention, even when --now is much later.
 check "a retired package whose bound has not passed is kept" "0" "$(rc_of cleanup "$T2" "$V2PREV")"
 check "and says until when it may be named" "1" \
@@ -138,7 +138,7 @@ cp "$V1PREV/glyndor.db.tar.zst" "$V1PREV/glyndor.db.tar.zst.sig" "$D/"
 check "cleanup with a signed database the tree state does not name fails" "1" "$(rc_of cleanup "$T2" "$V2PREV")"
 check "and says the database is not the one its state names" "1" "$(says 'not the one its state names; nothing is deleted')"
 cp "$PREV/glyndor.db.tar.zst" "$PREV/glyndor.db.tar.zst.sig" "$D/"
-cp -r "$V2PREV" "$WORK/date-prev"
+cp -R "$V2PREV" "$WORK/date-prev"
 sed -i 's/2026-12-09T/2026-12-10T/' "$WORK/date-prev/state"
 gpg --homedir "$WORK/key/home" --batch --yes --detach-sign --output "$WORK/date-prev/state.sig" "$WORK/date-prev/state"
 sed -i 's/^generated: .*/generated: 2026-12-9T06:00:00Z/' "$D/glyndor.state"
@@ -150,7 +150,7 @@ check "the pending package remains in the bucket" "yes" \
 check "the database and timestamp cases deleted nothing" "0" "$(grep -c '^delete' "$FAKE_LOG" || true)"
 cp "$WORK/tree-state" "$D/glyndor.state"
 cp "$WORK/tree-state.sig" "$D/glyndor.state.sig"
-cp -r "$V2PREV" "$WORK/bad-prev"
+cp -R "$V2PREV" "$WORK/bad-prev"
 rm "$WORK/bad-prev/state"
 check "cleanup with a missing served state fails" "1" "$(rc_of cleanup "$T2" "$WORK/bad-prev")"
 check "and says nothing is deleted" "1" "$(says 'nothing is deleted')"
@@ -187,7 +187,7 @@ check "its cleanup succeeds and the expired object stays absent" "0 yes" \
 	"$(rc_of cleanup "$T3" "$V3PREV") $([ ! -e "$FAKE_BUCKET/arch/x86_64/acme-1.2.2-1-x86_64.pkg.tar.zst" ] && echo yes || echo no)"
 
 echo "-- the current database protects a retired package that returns"
-rm -rf "$FAKE_BUCKET"; cp -r "$WORK/bucket-v2" "$FAKE_BUCKET"; : > "$FAKE_LOG"
+rm -rf "$FAKE_BUCKET"; cp -R "$WORK/bucket-v2" "$FAKE_BUCKET"; : > "$FAKE_LOG"
 mkdir -p "$WORK/pk3"
 cp "$WORK/pk1/acme-1.2.2-1-x86_64.pkg.tar.zst" "$WORK/pk1/lib-0.1.0-1-any.pkg.tar.zst" "$WORK/pk3/"
 signed "$WORK/pk3" "$V2PREV" "2026-12-10T06:00:00Z"
@@ -224,7 +224,7 @@ PYCACHE
 )"
 
 echo "-- refused before a byte is written"
-rm -rf "$FAKE_BUCKET"; cp -r "$WORK/bucket-v1" "$FAKE_BUCKET"; : > "$FAKE_LOG"
+rm -rf "$FAKE_BUCKET"; cp -R "$WORK/bucket-v1" "$FAKE_BUCKET"; : > "$FAKE_LOG"
 signed "$WORK/pk2" "$V1PREV" "$T1"
 printf x >> "$D/glyndor.db.tar.zst"
 check "a database changed after it was signed" "5" "$(rc_of sync "$V1PREV" "$T1")"
@@ -376,7 +376,7 @@ echo "-- what is put back is verified first, in a publication and in a restore"
 fresh_bucket; signed "$WORK/pk1" "$WORK/first" "$T0"; V1PREV="$PREV"; V1T="$T"
 sync "$WORK/first" "$T0" > /dev/null
 signed "$WORK/pk2" "$V1PREV" "$T1"; : > "$FAKE_LOG"
-prev_copy() { rm -rf "$WORK/pc"; cp -r "$V1PREV" "$WORK/pc"; }
+prev_copy() { rm -rf "$WORK/pc"; cp -R "$V1PREV" "$WORK/pc"; }
 prev_copy; printf 'x' >> "$WORK/pc/glyndor.db.tar.zst"
 check "a previous database that was changed is refused before any write" "5" "$(rc_of sync "$WORK/pc" "$T1")"
 check "and says that it does not verify" "1" "$(says 'previous repository does not verify')"

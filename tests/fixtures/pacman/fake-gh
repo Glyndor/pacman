@@ -123,7 +123,7 @@ PY
 			echo "fake-gh: the attestation is for another commit" >&2
 			exit 1
 		fi
-		if [ -n "${FAKE_NO_ATTEST:-}" ] && printf '%s\n' "$FAKE_NO_ATTEST" | grep -qxF -- "${file##*/}"; then
+		if [ -n "${FAKE_NO_ATTEST:-}" ] && grep -qxF -- "${file##*/}" <<<"$FAKE_NO_ATTEST"; then
 			echo "fake-gh: no attestation for ${file##*/}" >&2
 			exit 1
 		fi
