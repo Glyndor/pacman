@@ -1,0 +1,16 @@
+# Continues scripts/quality/scope/suite-scope.txt: read after it, in byte order of the name; see its header.
+
+# --- the dependabot gates ---------------------------------------------------
+
+# The merge job and the mark it reads are judged by these two suites; each
+# suite's paths are the scripts it runs and the workflow that calls them.
+
+tests/ci/dependabot/first-seen.test.sh
+	scripts/ci/dependabot/first-seen.sh
+	tests/ci/dependabot/**
+
+tests/ci/dependabot/merge.test.sh
+	scripts/ci/dependabot/merge.sh
+	scripts/ci/dependabot/first-seen.sh
+	tests/ci/dependabot/**
+	.github/workflows/dependabot-merge.yml
