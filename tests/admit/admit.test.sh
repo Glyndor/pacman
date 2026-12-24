@@ -119,7 +119,7 @@ listed() { # <json>: the plan for acme with this listing, status and message
 refusal() {
 	local out
 	out="$(listed "$1")"
-	if printf '%s' "$out" | grep -q Traceback; then echo 0; else printf '%s\n' "$out" | grep -c -F -- "$2" || true; fi
+	if grep -q Traceback <<<"$out"; then echo 0; else printf '%s\n' "$out" | grep -c -F -- "$2" || true; fi
 }
 check "an asset with no name is refused, and says so" "1" "$(refusal '{"assets":[{"size":5}]}' 'no usable name or size')"
 check "an asset with an empty name is refused" "1" "$(refusal '{"assets":[{"name":"","size":5}]}' 'no usable name or size')"
@@ -139,7 +139,7 @@ msg() { # <what to say> <repo> <tag> <asset name>...: the plan's own words for t
 	local want="$1" out
 	shift
 	out="$(plan "$@")"
-	if printf '%s' "$out" | grep -q Traceback; then echo 0; else printf '%s\n' "$out" | grep -c -F -- "$want" || true; fi
+	if grep -q Traceback <<<"$out"; then echo 0; else printf '%s\n' "$out" | grep -c -F -- "$want" || true; fi
 }
 check "a tag that is not stable says what the channel serves" "1" "$(msg 'is not vX.Y.Z or vX.Y.Z+rN' acme v1.2.3-rc1 "$A" "$A.sig")"
 check "an unsafe package-like name says so" "1" "$(msg 'unsafe name' acme v1.2.3 "$A" "$A.sig" 'a/b.pkg.tar.zst')"

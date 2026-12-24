@@ -80,7 +80,7 @@ audit() { # $1=file
 	fpr="$(printf '%s\n' "$colons" | awk -F: '/^pub:/{want=1;next} /^fpr:/{if(want){print $10;want=0}}' | paste -sd, -)"
 	[ "$fpr" = "$EXPECTED" ] || echo "the fingerprint is ${fpr:-none}, not $EXPECTED"
 	local pub
-	pub="$(printf '%s\n' "$colons" | grep -m1 '^pub:' || true)"
+	pub="$(grep -m1 '^pub:' <<<"$colons" || true)"
 	[ "$(printf '%s' "$pub" | cut -d: -f4)" = 22 ] || echo "the primary key is not EdDSA"
 	[ "$(printf '%s' "$pub" | cut -d: -f17)" = ed25519 ] || echo "the primary key is not on the ed25519 curve"
 	[ -z "$(printf '%s' "$pub" | cut -d: -f7)" ] || echo "the primary key expires"
