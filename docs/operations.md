@@ -99,6 +99,10 @@ so the 1 MiB state cap no longer limits the channel's lifetime. This bound is on
 above the 14 days a publication's artifacts live, so a recovery always finds the
 packages its database names.
 
+The database group and the page are served with `max-age=60`, the key and the installers with `max-age=300`. An object
+written before that change keeps `max-age=86400` until the next publication writes it again, which it does every time
+for the database group, so the header is corrected at the next publication.
+
 ## The other workflows
 
 | workflow | when | what |
