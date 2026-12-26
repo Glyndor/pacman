@@ -62,7 +62,7 @@ workflow-lint / workflow-lint"
 # (freshness-publish) to the row of freshness.yml. Any other workflow runs on pull_request alone.
 # The recovery of a publication runs by hand, and the notice of one that did not finish when a publication ends.
 NOT_PR="codeql.yml	pull_request push schedule	Analyze (actions)|Analyze (python)	yes
-freshness.yml	pull_request push schedule	freshness-codeql / schedule freshness|freshness-itself / schedule freshness|freshness-publish / schedule freshness|freshness-retry / schedule freshness|freshness-key-expiry / schedule freshness|dependabot-freshness / dependabot freshness|pinned tool versions keep up with upstream	yes
+freshness.yml	pull_request push schedule	freshness-codeql / schedule freshness|freshness-itself / schedule freshness|freshness-publish / schedule freshness|freshness-retry / schedule freshness|freshness-key-expiry / schedule freshness|freshness-dependabot-merge / schedule freshness|dependabot-freshness / dependabot freshness|pinned tool versions keep up with upstream	yes
 publish.yml	schedule workflow_dispatch	admit|build|sign|publish|verify / served|verify / install	yes
 publication-notice.yml	workflow_run	notice	yes
 recover.yml	workflow_dispatch	recover	yes
@@ -70,7 +70,7 @@ verify-live.yml	workflow_dispatch	pinned / served|pinned / install|current / ser
 rehearsal.yml	workflow_dispatch	rehearsal	yes
 scheduled-retry.yml	schedule workflow_dispatch workflow_run	retry	yes
 key-expiry.yml	schedule workflow_dispatch	key expiry	yes
-dependabot-merge.yml	workflow_dispatch	merge	yes"
+dependabot-merge.yml	schedule workflow_dispatch	merge	yes"
 NOT_PR_NAMES="$(printf '%s\n' "$NOT_PR" | cut -f3 | tr '|' '\n')"
 NOT_PR_REQUIRED="$(printf '%s\n' "$NOT_PR" | awk -F'\t' '$4 == "yes" { print $3 }' | tr '|' '\n')"
 
@@ -167,7 +167,7 @@ rm "$d/.github/workflows/codeql.yml"
 check "removing codeql.yml leaves both analysis names missing" "$(printf 'missing from the workflows: Analyze (actions)\nmissing from the workflows: Analyze (python)')" "$(offences "$d")"
 d="$(cp_repo no-freshness)"
 rm "$d/.github/workflows/freshness.yml"
-check "removing freshness.yml leaves the names of its seven watchers missing" "$(printf 'missing from the workflows: dependabot-freshness / dependabot freshness\nmissing from the workflows: freshness-codeql / schedule freshness\nmissing from the workflows: freshness-itself / schedule freshness\nmissing from the workflows: freshness-key-expiry / schedule freshness\nmissing from the workflows: freshness-publish / schedule freshness\nmissing from the workflows: freshness-retry / schedule freshness\nmissing from the workflows: pinned tool versions keep up with upstream')" "$(offences "$d")"
+check "removing freshness.yml leaves the names of its eight watchers missing" "$(printf 'missing from the workflows: dependabot-freshness / dependabot freshness\nmissing from the workflows: freshness-codeql / schedule freshness\nmissing from the workflows: freshness-dependabot-merge / schedule freshness\nmissing from the workflows: freshness-itself / schedule freshness\nmissing from the workflows: freshness-key-expiry / schedule freshness\nmissing from the workflows: freshness-publish / schedule freshness\nmissing from the workflows: freshness-retry / schedule freshness\nmissing from the workflows: pinned tool versions keep up with upstream')" "$(offences "$d")"
 d="$(cp_repo one-analysis)"
 sed -i 's/^    name: Analyze (python)$/    name: Analyze (py)/' "$d/.github/workflows/codeql.yml"
 check "renaming one analysis job leaves its name missing, and the new one is not in the list" \

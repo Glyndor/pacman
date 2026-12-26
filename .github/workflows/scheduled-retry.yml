@@ -9,6 +9,7 @@ on:
   workflow_run:
     workflows:
       - "CodeQL"
+      - "Dependabot merge"
       - "Freshness"
       - "Publish pacman repository"
     types: [completed]
@@ -83,6 +84,7 @@ jobs:
           LABELS: "type:bug,prio:P1"
           WATCHED: >-
             codeql.yml:rerun
+            dependabot-merge.yml:rerun
             freshness.yml:rerun
             publish.yml:report
         run: |
