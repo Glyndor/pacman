@@ -77,6 +77,11 @@ restore() { bash "$SCRIPT" --restore --previous "$1" --tree "${2:-$T}" --public-
 says() { grep -c -F -- "$1" "$WORK/last.out" || true; }
 puts() { grep -c '^put ' "$FAKE_LOG" || true; }
 position() { grep -n -x -F -- "put arch/x86_64/$1" "$FAKE_LOG" | head -1 | cut -d: -f1; }
+# headers <key>...: the Cache-Control each object was last written with, one line per key
+headers() {
+	local k
+	for k in "$@"; do printf '%s %s\n' "$k" "$(cat "$FAKE_BUCKET/.meta/${k//\//_}.cache-control")"; done
+}
 fresh_bucket() { rm -rf "$FAKE_BUCKET" "$FAKE_LOG"; mkdir -p "$FAKE_BUCKET"; : > "$FAKE_LOG"; unset FAKE_FAIL_KEY FAKE_FAIL_ONCE FAKE_HEAD_ERROR; }
 
 echo "-- the first publication"
@@ -94,12 +99,31 @@ put arch/x86_64/glyndor.db.sig
 put arch/x86_64/glyndor.state
 put arch/x86_64/glyndor.state.sig" "$(tail -6 "$FAKE_LOG")"
 check "each object keeps the sha256 of what was written" "$(sha256sum "$D/acme-1.2.2-1-x86_64.pkg.tar.zst" | cut -d' ' -f1)" "$(cat "$FAKE_BUCKET/.meta/arch_x86_64_acme-1.2.2-1-x86_64.pkg.tar.zst")"
+check "each kind of object is served with its own header: the database group and the page for 60 seconds, the key and the installer for 300, a package for a year" \
+	"arch/x86_64/glyndor.db.tar.zst public, max-age=60
+arch/x86_64/glyndor.db.tar.zst.sig public, max-age=60
+arch/x86_64/glyndor.db public, max-age=60
+arch/x86_64/glyndor.db.sig public, max-age=60
+arch/x86_64/glyndor.state public, max-age=60
+arch/x86_64/glyndor.state.sig public, max-age=60
+index.html public, max-age=60
+glyndor-pacman-key.asc public, max-age=300
+install/acme public, max-age=300
+arch/x86_64/acme-1.2.2-1-x86_64.pkg.tar.zst public, max-age=31536000, immutable
+arch/x86_64/acme-1.2.2-1-x86_64.pkg.tar.zst.sig public, max-age=31536000, immutable" \
+	"$(headers arch/x86_64/glyndor.db.tar.zst arch/x86_64/glyndor.db.tar.zst.sig arch/x86_64/glyndor.db arch/x86_64/glyndor.db.sig arch/x86_64/glyndor.state arch/x86_64/glyndor.state.sig index.html glyndor-pacman-key.asc install/acme arch/x86_64/acme-1.2.2-1-x86_64.pkg.tar.zst arch/x86_64/acme-1.2.2-1-x86_64.pkg.tar.zst.sig)"
 
 echo "-- the second publication"
 cp -R "$FAKE_BUCKET" "$WORK/bucket-v1"; : > "$FAKE_LOG"
 V1PREV="$PREV"
 signed "$WORK/pk2" "$V1PREV" "$T1"
+# An object written before the header was 60 seconds keeps the day until a publication writes it again.
+for f in glyndor.db.tar.zst glyndor.db.tar.zst.sig glyndor.db glyndor.db.sig glyndor.state glyndor.state.sig; do
+	printf 'public, max-age=86400\n' > "$FAKE_BUCKET/.meta/arch_x86_64_$f.cache-control"
+done
 check "a new version is uploaded over the first" "0" "$(rc_of sync "$V1PREV" "$T1")"
+check "the next publication writes the database group again, so its header is 60 seconds" "6" \
+	"$(headers arch/x86_64/glyndor.db.tar.zst arch/x86_64/glyndor.db.tar.zst.sig arch/x86_64/glyndor.db arch/x86_64/glyndor.db.sig arch/x86_64/glyndor.state arch/x86_64/glyndor.state.sig | grep -c ' public, max-age=60$')"
 check "the package that is already there is not written again" "0" "$(grep -c 'lib-0.1.0-1-any.pkg.tar.zst' "$FAKE_LOG" || true)"
 check "the new one is" "2" "$(grep -c 'acme-1.2.3-1-x86_64.pkg.tar.zst' "$FAKE_LOG" || true)"
 check "the replaced package stays in the bucket while a signed database may still name it" "yes" "$([ -f "$FAKE_BUCKET/arch/x86_64/acme-1.2.2-1-x86_64.pkg.tar.zst" ] && echo yes || echo no)"
@@ -211,15 +235,15 @@ retentions = [int(value) for value in re.findall(r"retention-days: (\d+)", (root
 print("yes" if retentions and constants["KEEP_DAYS"] > max(retentions) else "no")
 PYRETENTION
 )"
-check "CACHE_DAYS is the day the mutable objects are cached at the edge" "yes" "$(python3 -I - "$HERE" <<'PYCACHE'
+check "CACHE_DAYS covers the longest header the publication gives a mutable object" "yes" "$(python3 -I - "$HERE" <<'PYCACHE'
 import pathlib
 import re
 import runpy
 import sys
 root = pathlib.Path(sys.argv[1])
 constants = runpy.run_path(str(root / "scripts/metadata/dbtool.py"))
-max_age = re.search(r'MUTABLE="public, max-age=(\d+)"', (root / "scripts/publish/sync-archive.sh").read_text())
-print("yes" if max_age and constants["CACHE_DAYS"] == int(max_age[1]) // 86400 else "no")
+max_ages = [int(value) for value in re.findall(r'="public, max-age=(\d+)"', (root / "scripts/publish/sync-archive.sh").read_text())]
+print("yes" if max_ages and constants["CACHE_DAYS"] * 86400 >= max(max_ages) else "no")
 PYCACHE
 )"
 

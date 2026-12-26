@@ -184,7 +184,10 @@ bare_error() {
 	printf '%s' "${text#"aws: [ERROR]: "}"
 }
 IMMUTABLE="public, max-age=31536000, immutable"
-MUTABLE="public, max-age=86400"
+# The database group and the page are served for a minute: a purge after a publication that fails must not leave the database and
+# its signature from two publications side by side for a day. The key and the installers take five minutes, as in the rpm channel.
+MUTABLE="public, max-age=60"
+IN_PLACE="public, max-age=300"
 # head <key>: prints the SHA-256 kept in the object's metadata; status 3 when there is no such object
 head_sha() {
 	local out
@@ -488,12 +491,11 @@ for f in "${packages[@]}"; do
 done
 
 # 2. What lives beside the repository (optional: a tree without them uploads none).
-for f in glyndor-pacman-key.asc index.html; do
-	[ ! -f "$tree/$f" ] || put "$f" "$tree/$f" "$MUTABLE"
-done
+[ ! -f "$tree/glyndor-pacman-key.asc" ] || put glyndor-pacman-key.asc "$tree/glyndor-pacman-key.asc" "$IN_PLACE"
+[ ! -f "$tree/index.html" ] || put index.html "$tree/index.html" "$MUTABLE"
 if [ -d "$tree/install" ]; then
 	for f in "$tree"/install/*; do
-		[ ! -f "$f" ] || put "install/$(basename "$f")" "$f" "$MUTABLE" "text/plain; charset=utf-8"
+		[ ! -f "$f" ] || put "install/$(basename "$f")" "$f" "$IN_PLACE" "text/plain; charset=utf-8"
 	done
 fi
 

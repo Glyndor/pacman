@@ -37,9 +37,10 @@ MAX_EXTENSION_BYTES = 1 << 20
 MAX_DB_ENTRIES = 20000
 MAX_DESC_BYTES = 256 * 1024
 VALID_DAYS = 14
-# The day the mutable objects (the database group and the pages) are cached at the edge
-# (MUTABLE="public, max-age=86400" in scripts/publish/sync-archive.sh): a database that
-# names a package can still be served for that long after it was replaced.
+# The day the mutable objects may have been cached at the edge. The publication now gives them
+# a minute (MUTABLE in scripts/publish/sync-archive.sh), but the objects written before that
+# kept a day until a publication writes them again: a database that names a package can still
+# be served for that long after it was replaced.
 CACHE_DAYS = 1
 # How long a retired package is kept: the validity of the state that named it, plus the day
 # the database that named it can still be served from the cache.
