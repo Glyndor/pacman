@@ -83,6 +83,19 @@ fi
 timeout 120 gh release view "$tag" --repo "Glyndor/$repo" --json assets > "$work/assets.json" \
 	|| { echo "::error::could not list the assets of Glyndor/$repo $tag" >&2; exit 1; }
 
+# The signing line is read before anything is downloaded: a product whose line is missing or wrong is refused with no byte fetched.
+signer_line="$(awk -F'\t' -v r="$repo" '$1 == r { print $2 "\t" $3 }' "$signers")" \
+	|| { echo "::error::cannot read $signers" >&2; exit 2; }
+IFS=$'\t' read -r workflow source_kind _extra <<< "$signer_line" || true
+[[ "$workflow" =~ ^[A-Za-z0-9._-]+\.ya?ml$ ]] \
+	|| { echo "::error::$signers names no signing workflow for $repo" >&2; exit 2; }
+# The ref the attestation must name: the tag of the release, or main for a product whose release workflow runs on main.
+# Only these two forms exist; a line without the third field, or with another value, refuses the product.
+case "$source_kind" in
+	tag) source_ref="refs/tags/$tag" ;;
+	refs/heads/main) source_ref="refs/heads/main" ;;
+	*) echo "::error::$signers gives no valid source ref for $repo: 'tag' or 'refs/heads/main' is required" >&2; exit 2 ;;
+esac
 admit() { "$python" -I "$HERE/scripts/admit/admit.py" "$@"; }
 common=(--products "$products" --repo "$repo" --tag "$tag" --assets "$work/assets.json")
 
@@ -114,15 +127,11 @@ admit check "${common[@]}" --dir "$dest" --ed25519-keys "$ed_keys" --mldsa-keys 
 # signature says the release key signed it; this says where and from which commit it was built. An
 # attestation of another release of the same product is valid for gh and is not this one, so the tag
 # and the commit it points to are part of the question, and a self-hosted runner is not accepted.
-workflow="$(awk -F'\t' -v r="$repo" '$1 == r { print $2 }' "$signers")" \
-	|| { echo "::error::cannot read $signers" >&2; exit 2; }
-[[ "$workflow" =~ ^[A-Za-z0-9._-]+\.ya?ml$ ]] \
-	|| { echo "::error::$signers names no signing workflow for $repo" >&2; exit 2; }
 commit="$(timeout 120 gh api "repos/Glyndor/$repo/commits/refs/tags/$tag" --jq .sha)" \
 	|| { echo "::error::could not resolve the commit of $tag in Glyndor/$repo" >&2; exit 1; }
 [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::the commit of $tag in Glyndor/$repo is not a SHA-1: '$commit'" >&2; exit 1; }
 while IFS=$'\t' read -r _repo _package _version _arch file _rest; do
-	timeout 300 gh attestation verify "$dest/$file" --repo "Glyndor/$repo" --source-ref "refs/tags/$tag" \
+	timeout 300 gh attestation verify "$dest/$file" --repo "Glyndor/$repo" --source-ref "$source_ref" \
 		--signer-workflow "Glyndor/$repo/.github/workflows/$workflow" --source-digest "$commit" --deny-self-hosted-runners > /dev/null \
 		|| { echo "::error::$file has no provenance attestation of Glyndor/$repo for $tag at $commit" >&2; exit 1; }
 done < "$stage/$repo.manifest"

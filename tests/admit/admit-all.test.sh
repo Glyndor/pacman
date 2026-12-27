@@ -16,7 +16,7 @@ SCRIPT="$HERE/scripts/admit/admit-all.sh"
 KEYS="$WORK/keys"
 new_key "$KEYS"
 mkdir -p "$WORK"; : > "$WORK/none"
-printf 'acme\trelease.yml\nlater\trelease.yml\nthird\trelease.yml\n' > "$WORK/signers.txt"
+printf 'acme\trelease.yml\ttag\nlater\trelease.yml\ttag\nthird\trelease.yml\ttag\n' > "$WORK/signers.txt"
 printf 'acme\tacme\tx86_64\t-\nlater\tlater\tx86_64|any\t-\nlater\tlater-extra\tany\t-\nthird\tthird\tx86_64\t-\n' > "$WORK/products.txt"
 mkdir -p "$WORK/bin" "$WORK/releases"
 cp "$FIXTURES/fake-gh" "$WORK/bin/gh"
@@ -164,7 +164,7 @@ check "and nothing is left in the output folder" "0" "$(find "$WORK/out$N" -mind
 echo "-- a product with no release"
 releases; mkdir -p "$FAKE_RELEASES/quiet"
 printf 'acme\tacme\tx86_64\t-\nthird\tthird\tx86_64\t-\nquiet\tquiet\tx86_64\t-\n' > "$WORK/products-quiet.txt"
-printf 'acme\trelease.yml\nthird\trelease.yml\nquiet\trelease.yml\n' > "$WORK/signers-quiet.txt"
+printf 'acme\trelease.yml\ttag\nthird\trelease.yml\ttag\nquiet\trelease.yml\ttag\n' > "$WORK/signers-quiet.txt"
 quiet_run() { # the products of this section, with quiet, which has a folder and no release
 	rm -rf "$WORK/outq"
 	bash "$SCRIPT" --out "$WORK/outq" --served "$WORK/served-two" --products "$WORK/products-quiet.txt" --ed25519-keys "$KEYS/release.b64" \

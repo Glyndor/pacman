@@ -1,13 +1,16 @@
 # The workflow of each product repository that builds and attests its release packages, one per line:
 #
-#   repository <TAB> workflow file under .github/workflows/
+#   repository <TAB> workflow file under .github/workflows/ <TAB> source ref
 #
-# admit-product.sh passes it to `gh attestation verify --signer-workflow`, so an attestation made by any
-# other workflow of the repository (a test run, a branch build) does not pass. Every repository of
-# products.txt has a line here, and a missing line stops the admission.
-podman	release.yml
-podup	release.yml
-epistle	release.yml
-helmly-agent	release.yml
-helmly	release-dashboard.yml
-epistle-panel	release.yml
+# admit-product.sh passes the workflow to `gh attestation verify --signer-workflow`, so an attestation made by any
+# other workflow of the repository (a test run, a branch build) does not pass. The source ref is the ref the attestation
+# must name: `tag` for the release tag of the release the channel admits, or exactly `refs/heads/main` for a product
+# whose release workflow runs on main and does not carry a tag ref. The commit it is checked against is always the
+# commit of the release tag. Every repository of products.txt has a line here, and a missing line, or a line with a
+# missing or unknown source ref, stops the admission.
+podman	release.yml	refs/heads/main
+podup	release.yml	tag
+epistle	release.yml	tag
+helmly-agent	release.yml	tag
+helmly	release-dashboard.yml	tag
+epistle-panel	release.yml	tag

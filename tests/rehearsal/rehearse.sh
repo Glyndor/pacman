@@ -56,7 +56,7 @@ export PATH="$WORK/bin:$PATH"
 export FAKE_RELEASES="$WORK/rel" FAKE_BUCKET="$WORK/site" FAKE_LOG="$WORK/aws.log"
 export AWS_ACCESS_KEY_ID=rehearsal AWS_SECRET_ACCESS_KEY=rehearsal AWS_ENDPOINT_URL=https://rehearsal.invalid
 printf 'alpha\talpha\tx86_64\t-\n' > "$WORK/products.txt"
-printf 'alpha\trelease.yml\n' > "$WORK/signers.txt"
+printf 'alpha\trelease.yml\ttag\n' > "$WORK/signers.txt"
 : > "$WORK/none"
 for version in 1.0.0 1.1.0; do
 	add_pkg "$WORK/rel/alpha/v$version" "$WORK/release" alpha "$version-1" x86_64 --member "usr/share/alpha/version=$version"
