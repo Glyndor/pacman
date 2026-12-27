@@ -16,7 +16,7 @@ SCRIPT="$HERE/scripts/admit/admit-product.sh"
 KEYS="$WORK/keys"
 new_key "$KEYS"
 printf 'acme\tacme\tx86_64\t-\n' > "$WORK/products.txt"
-printf 'acme\trelease.yml\n' > "$WORK/signers.txt"
+printf 'acme\trelease.yml\ttag\n' > "$WORK/signers.txt"
 : > "$WORK/none"
 mkdir -p "$WORK/bin"
 cp "$FIXTURES/fake-gh" "$WORK/bin/gh"
@@ -79,7 +79,7 @@ check "an attestation made for another release of the same product is refused" "
 check "and after that refusal the output folder holds nothing" "0" "$(find "$WORK/out$N" -mindepth 1 2> /dev/null | wc -l)"
 check "and the message names the tag and the commit" "1" "$(grep -c 'for v1.2.3 at' "$WORK/last.out" || true)"
 check "an attestation made by another workflow of the repository is refused" "1" "$(FAKE_ATTEST_WORKFLOW=Glyndor/acme/.github/workflows/test.yml rc_of admit)"
-check "a repository with no signing workflow listed stops the admission" "2" "$(printf 'other\trelease.yml\n' > "$WORK/signers-none.txt"; rc_of admit --signers "$WORK/signers-none.txt")"
+check "a repository with no signing workflow listed stops the admission" "2" "$(printf 'other\trelease.yml\ttag\n' > "$WORK/signers-none.txt"; rc_of admit --signers "$WORK/signers-none.txt")"
 check "an attestation of another commit than the tag's is refused" "1" "$(FAKE_ATTEST_DIGEST=0000000000000000000000000000000000000000 rc_of admit)"
 check "a tag whose commit cannot be resolved is refused" "1" "$(FAKE_COMMIT=not-a-sha rc_of admit)"
 release; python3 -I "$FIXTURES/release-key.py" garbage "$FAKE_RELEASES/acme/v1.2.3/$P.sig"
@@ -126,5 +126,47 @@ quiet() { # the same call for repository quiet, which has a folder and no releas
 check "a repository with no release is the 'nothing' status" "10" "$(rc_of quiet)"
 check "and nothing is downloaded or resolved for it" "0" "$(grep -c -e 'release download' -e 'release view' "$FAKE_LOG" || true)"
 check "a listing that fails is an error, not an empty repository" "1" "$(FAKE_LIST_FAILS=1 rc_of quiet)"
+
+echo "-- the source ref: a tag, or main for podman"
+printf 'podman\tpodman\tx86_64\t-\npodup\tpodup\tx86_64\t-\n' > "$WORK/products-ext.txt"
+# release_for <repo>: the latest release of <repo> is v1.2.3 and holds its good package
+release_for() {
+	N=$((N + 1))
+	rm -rf "$FAKE_RELEASES"
+	mkdir -p "$FAKE_RELEASES/$1/v1.2.3"
+	printf 'v1.2.3\n' > "$FAKE_RELEASES/$1/LATEST"
+	add_pkg "$FAKE_RELEASES/$1/v1.2.3" "$KEYS" "$1" 1.2.3-1 x86_64
+}
+# admit_for <repo> <signer line>: admit <repo> with the one signer line given, [extra options]
+admit_for() {
+	local repo="$1" line="$2"
+	shift 2
+	printf '%s\n' "$line" > "$WORK/signers-ref.txt"
+	: > "$FAKE_LOG"
+	rm -rf "$WORK/out$N"
+	bash "$SCRIPT" --repo "$repo" --out "$WORK/out$N" --products "$WORK/products-ext.txt" --ed25519-keys "$KEYS/release.b64" \
+		--mldsa-keys "$WORK/none.b64" --pq-required "$WORK/none" --signers "$WORK/signers-ref.txt" --paths "$FIXTURES/paths-permissive.txt" "$@"
+}
+release_for podman
+check "podman released from main, attested from main at the commit of its tag, is admitted" "0" \
+	"$(FAKE_ATTEST_REF=refs/heads/main rc_of admit_for podman "$(printf 'podman\trelease.yml\trefs/heads/main')")"
+check "and its attestation is asked for refs/heads/main, not for the tag" "1" \
+	"$(calls 'attestation verify .*podman-1.2.3-1-x86_64.pkg.tar.zst --repo Glyndor/podman --source-ref refs/heads/main --signer-workflow Glyndor/podman/.github/workflows/release.yml --source-digest '"$(printf 'podman/v1.2.3' | sha1sum | cut -d' ' -f1)"' --deny-self-hosted-runners')"
+release_for podman
+check "podman released from main, attested at another commit than its tag, is refused" "1" \
+	"$(FAKE_ATTEST_REF=refs/heads/main FAKE_ATTEST_DIGEST=0000000000000000000000000000000000000000 rc_of admit_for podman "$(printf 'podman\trelease.yml\trefs/heads/main')")"
+release_for podup
+check "podup released from a tag, attested from main, is refused" "1" \
+	"$(FAKE_ATTEST_REF=refs/heads/main rc_of admit_for podup "$(printf 'podup\trelease.yml\ttag')")"
+release_for podman
+check "podman with the tag ref, attested from the tag, is refused: its line says main" "1" \
+	"$(FAKE_ATTEST_REF=refs/tags/v1.2.3 rc_of admit_for podman "$(printf 'podman\trelease.yml\trefs/heads/main')")"
+release_for podman
+check "a signing line with no source ref is refused" "2" "$(rc_of admit_for podman "$(printf 'podman\trelease.yml')")"
+check "and nothing is downloaded for it" "0" "$(calls 'release download')"
+release_for podman
+check "a signing line with a source ref that is not tag or refs/heads/main is refused" "2" \
+	"$(rc_of admit_for podman "$(printf 'podman\trelease.yml\trefs/heads/master')")"
+check "and nothing is downloaded for that either" "0" "$(calls 'release download')"
 
 finish

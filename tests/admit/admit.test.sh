@@ -199,7 +199,7 @@ check "the page names the one reserved package" "1" "$(grep -c -F -- 'glyndor-ke
 echo "-- every repository of the products file names its signing workflow"
 missing=0
 while read -r repo; do
-	grep -q "^$repo	" "$HERE/scripts/admit/signer-workflows.txt" || missing=$((missing + 1))
+	grep -Eq "^$repo	[^	]+	(tag|refs/heads/main)\$" "$HERE/scripts/admit/signer-workflows.txt" || missing=$((missing + 1))
 done <<< "$declared"
 check "so no admission stops for want of one" "0" "$missing"
 

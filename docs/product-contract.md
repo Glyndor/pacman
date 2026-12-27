@@ -29,8 +29,9 @@ For each package the product ships on pacman:
   sign with an OpenPGP key: the channel signs the package when it admits it.
 - Every asset above, signatures included, carries a provenance attestation (`actions/attest-build-provenance`).
   The channel runs `gh attestation verify` on each **package** with `--repo Glyndor/<product>`, the signing workflow
-  named in `scripts/admit/signer-workflows.txt`, `--source-ref refs/tags/<tag>`, `--source-digest` of the commit the
-  tag points at, and `--deny-self-hosted-runners`: an attestation of another release of the same product does not pass.
+  named in `scripts/admit/signer-workflows.txt`, with the source ref given there (`refs/tags/<tag>`, or `refs/heads/main`
+  for a product released from main) and `--source-digest` of the commit the tag points at in both cases, and
+  `--deny-self-hosted-runners`: an attestation of another release of the same product does not pass.
   The attestation of a signature is not verified, so a release whose `.sig` carries none is still admitted.
 - The release carries no other asset that ends in `.pkg.tar.zst`, `.pkg.tar.zst.sig` or
   `.pkg.tar.zst.mldsa65.sig`, nor another `.pkg.tar.*` file, than the exact set above. An extra one, one of

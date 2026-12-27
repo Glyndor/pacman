@@ -11,7 +11,7 @@
 # verify <file> --repo Glyndor/<repo> --source-ref <ref> --source-digest <sha> --signer-workflow <path> --deny-self-hosted-runners (all five
 # are required), and api repos/Glyndor/<repo>/commits/refs/tags/<tag> --jq .sha. FAKE_DIGEST=1 adds the sha256
 # GitHub lists. FAKE_UNDERSTATE names the assets (one per line) whose size the listing understates (1000). FAKE_NO_ATTEST names the files (one per line) whose attestation fails. FAKE_ATTEST_TAG is the tag
-# the attestations were made for (default: whatever is asked), FAKE_ATTEST_DIGEST the commit. FAKE_LIST_FAILS makes the
+# the attestations were made for (default: whatever is asked), FAKE_ATTEST_REF the exact ref they were made from (default: whatever is asked), FAKE_ATTEST_DIGEST the commit. FAKE_LIST_FAILS makes the
 # release listing fail. Every call is appended to $FAKE_LOG when it is set.
 set -euo pipefail
 export LC_ALL=C
@@ -113,6 +113,10 @@ PY
 		fi
 		if [ -n "${FAKE_ATTEST_TAG:-}" ] && [ "$source_ref" != "refs/tags/$FAKE_ATTEST_TAG" ]; then
 			echo "fake-gh: the attestation is for refs/tags/$FAKE_ATTEST_TAG, not $source_ref" >&2
+			exit 1
+		fi
+		if [ -n "${FAKE_ATTEST_REF:-}" ] && [ "$source_ref" != "$FAKE_ATTEST_REF" ]; then
+			echo "fake-gh: the attestation was made from $FAKE_ATTEST_REF, not $source_ref" >&2
 			exit 1
 		fi
 		if [ -n "${FAKE_ATTEST_WORKFLOW:-}" ] && [ "$signer_workflow" != "$FAKE_ATTEST_WORKFLOW" ]; then
