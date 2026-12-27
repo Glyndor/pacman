@@ -423,6 +423,10 @@ tests/quality/hygiene/check-secrets.test.sh
 	scripts/quality/hygiene/check-secrets.sh
 	tests/quality/hygiene/check-secrets.test.sh
 
+tests/quality/hygiene/check-secrets-history.test.sh
+	scripts/quality/hygiene/check-secrets.sh
+	tests/quality/hygiene/check-secrets-history.test.sh
+
 tests/quality/lint/check-action-pins.test.sh
 	.github/workflows/**
 	scripts/quality/lint/check-action-pins.sh

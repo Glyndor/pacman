@@ -47,6 +47,7 @@ tests/quality/coverage/check-test-coverage.test.sh -
 tests/quality/hygiene/check-commit-identity.test.sh -
 tests/quality/hygiene/check-editorconfig.test.sh -
 tests/quality/hygiene/check-secrets.test.sh -
+tests/quality/hygiene/check-secrets-history.test.sh -
 tests/quality/lint/check-action-pins.test.sh -
 tests/quality/lint/check-test-job-not-switchable-checkout.test.sh python3-yaml
 tests/quality/lint/check-test-job-not-switchable-context.test.sh python3-yaml
