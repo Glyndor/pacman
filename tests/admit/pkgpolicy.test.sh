@@ -246,5 +246,54 @@ for package, patterns in module.load(sys.argv[2]).items():
 print(bad)
 PY
 )"
+check "the netavark units and man pages named for podman are admitted by their exact names, and no other netavark unit" "0" "$(python3 -I - "$HERE/scripts/admit/pkgpolicy.py" "$HERE/scripts/admit/package-paths.txt" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("pkgpolicy", sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+own, _ = module._split(module.load(sys.argv[2])["podman"])
+exact = ["usr/lib/systemd/system/netavark-dhcp-proxy.service", "usr/lib/systemd/system/netavark-dhcp-proxy.socket",
+	"usr/lib/systemd/system/netavark-firewalld-reload.service", "usr/lib/systemd/system/netavark-nftables-reload.service",
+	"usr/share/man/man1/netavark.1", "usr/share/man/man7/netavark-firewalld.7"]
+ok = all(module.allowed_file(name, own) for name in exact)
+refused = not module.allowed_file("usr/lib/systemd/system/netavark-other.service", own)
+sys.exit(0 if ok and refused else 1)
+PY
+echo $?)"
+check "the podman-remote completions and quadlet.5 are admitted for podman by their exact names" "0" "$(python3 -I - "$HERE/scripts/admit/pkgpolicy.py" "$HERE/scripts/admit/package-paths.txt" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("pkgpolicy", sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+own, _ = module._split(module.load(sys.argv[2])["podman"])
+exact = ["usr/share/bash-completion/completions/podman-remote", "usr/share/zsh/site-functions/_podman-remote",
+	"usr/share/fish/vendor_completions.d/podman-remote.fish", "usr/share/man/man5/quadlet.5"]
+ok = all(module.allowed_file(name, own) for name in exact)
+refused = not module.allowed_file("usr/share/zsh/site-functions/_podman-other", own)
+sys.exit(0 if ok and refused else 1)
+PY
+echo $?)"
+check "for podman, a neighbour of the exact names is refused: another zsh completion, a man page of man5 and profile.d files" "0" "$(python3 -I - "$HERE/scripts/admit/pkgpolicy.py" "$HERE/scripts/admit/package-paths.txt" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("pkgpolicy", sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+own, _ = module._split(module.load(sys.argv[2])["podman"])
+refused = [name for name in ["usr/share/zsh/site-functions/_podman-other", "usr/share/man/man5/other.5",
+	"etc/profile.d/other.sh", "etc/profile.d/podman-docker.sh"] if module.allowed_file(name, own)]
+sys.exit(0 if not refused else 1)
+PY
+echo $?)"
+check "the user tmpfiles of podman-docker are admitted for podman-docker by their exact name" "0" "$(python3 -I - "$HERE/scripts/admit/pkgpolicy.py" "$HERE/scripts/admit/package-paths.txt" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("pkgpolicy", sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+own, _ = module._split(module.load(sys.argv[2])["podman-docker"])
+ok = module.allowed_file("usr/share/user-tmpfiles.d/podman-docker.conf", own)
+refused = not module.allowed_file("etc/profile.d/podman-docker.sh", own)
+sys.exit(0 if ok and refused else 1)
+PY
+echo $?)"
 
 finish
