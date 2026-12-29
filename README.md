@@ -61,10 +61,16 @@ The tests of this repository fail if the key in `keyring/` is not the one writte
 
 ## What to know
 
-- **The block goes before `[core]`** because pacman takes a package from the first repository that has it. Glyndor's Podman has
-  to win over the one in `extra`, and a name this repository carries is taken from here until you say otherwise. To leave a
-  package to Arch, add it to `IgnorePkg` in `/etc/pacman.conf`. When Arch is newer than this repository for a package it
-  carries, a check of this repository fails and the owner is told; pacman itself does not.
+- **The block goes before `[core]`**, where the installer puts it, because pacman takes a package from the first repository
+  that has it. Glyndor's Podman has to win over the one in `extra`, and a name this repository carries is taken from here.
+  When Arch is newer than this repository for a package it carries, a check of this repository fails and the owner is told;
+  pacman itself does not.
+- **To keep Arch's Podman instead**, put the block after `[extra]`, without `IgnorePkg`. Then `pacman -Syu` keeps Arch's
+  `podman`, `netavark` and `aardvark-dns`, `podup` installs on top of them, and a later `pacman -Syu` leaves them as they are.
+  The installer leaves a block that is already there where it is. `IgnorePkg` does not do this: with `podman netavark
+  aardvark-dns` in it, `pacman -Syu` stops at a conflict between podman and netavark.
+- **The one case this does not cover** is a Podman in `extra` older than podup needs, since podup requires `podman` 6.2.0
+  or newer.
 - **Only `x86_64` hosts.** Arch Linux has no official `aarch64` port (Arch Linux ARM is another distribution with other
   repositories), so nothing is built or tested for it. A package of architecture `any` is served from the same
   directory as the others.
@@ -76,6 +82,26 @@ The tests of this repository fail if the key in `keyring/` is not the one writte
   repository reads it. You can read it yourself with `gpgv`.
 - A package is only replaced by a newer one. An older release, or the same version with other bytes, is refused before it is
   published.
+
+## Going back
+
+To return to Arch's packages and remove what this repository put on the host:
+
+1. Delete the `[glyndor]` block from `/etc/pacman.conf`.
+2. Give the Podman packages back to Arch:
+
+   ```sh
+   sudo pacman -Sy podman netavark aardvark-dns
+   ```
+
+3. Remove the keyring of the repository and its key:
+
+   ```sh
+   sudo pacman -Rns glyndor-keyring
+   sudo pacman-key -d 4C48E135D4C0454F2399CB3A0707655C657AF921
+   ```
+
+`podup` stays installed until you remove it with `sudo pacman -Rns podup`.
 
 ## Contributing
 

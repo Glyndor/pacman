@@ -68,7 +68,8 @@ fingerprints="$(gpg --homedir "$work/gnupg" --batch --with-colons --import-optio
 [ "$fingerprints" = "$FPR" ] || die "the key served does not have the fingerprint $FPR; nothing was changed"
 
 # The repository goes BEFORE [core]: pacman takes a package from the first repository that has it, and the
-# Podman of this one must win over the one of [extra]. IgnorePkg in pacman.conf is the way to opt a package out.
+# Podman of this one must win over the one of [extra]. A block already in place is left where it is, and the README
+# has the place after [extra] that keeps Arch's Podman. IgnorePkg does not keep it: pacman reports a conflict.
 if grep -q '^\[glyndor\]' "$CONF"; then
 	printf 'glyndor: [glyndor] is already in %s; leaving it as it is\n' "$CONF"
 else
