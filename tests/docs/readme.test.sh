@@ -36,6 +36,7 @@ check "and its product is a package of the products file" "1" "$(grep -c '^[a-z-
 for package in podman podman-docker podup epistle helmly-agent helmly epistle-panel; do
 	check "the README names $package, which the products file declares" "2" "$(grep -c -e "	$package	" -e "\`$package\`" "$README" "$HERE/scripts/admit/products.txt" | awk -F: '{ s += ($2 > 0) } END { print s }')"
 done
+check "the README lists helmly-agent among the packages not yet published" "1" "$(grep -c -E '`helmly-agent`.*are not yet published' "$README")"
 check "the key address of the README is the one the installer downloads" "1" "$(grep -c '"$BASE/glyndor-pacman-key.asc"' "$TEMPLATE")"
 check "and the README downloads it from there" "1" "$(grep -c 'https://pacman.glyndor.net/glyndor-pacman-key.asc' "$README")"
 check "the README says that the install upgrades the system" "1" "$(grep -c 'upgrades the whole system' "$README")"

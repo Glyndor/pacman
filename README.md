@@ -8,8 +8,8 @@ Glyndor products as signed packages, for `x86_64`.
 ## Install
 
 Take `podup` as the example; the same line works for each package the repository carries
-(`podman`, `podman-docker`, `podup`, `epistle`, `helmly-agent`, and `helmly` and `epistle-panel` once they publish
-one).
+(`podman`, `podman-docker`, `podup` and `epistle`; `helmly-agent`, `helmly` and `epistle-panel` are not yet published, and
+the same line works for each once it publishes one).
 
 ```sh
 curl -fsSL --user-agent glyndor-pacman https://pacman.glyndor.net/install/podup | sudo sh
